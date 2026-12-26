@@ -1,10 +1,34 @@
 const {test}=require('node:test');
 const assert=require('node:assert/strict');
 global.window=global;
-for (const src of ['snapshots','analyze','catalog','evidence','pixels','shelf','insights','lessons','starters','tutorial']) require('../site/js/'+src+'.js');
+for (const src of ['snapshots','analyze','catalog','evidence','pixels','shelf','insights','course','practice','lessons','starters','tutorial']) require('../site/js/'+src+'.js');
 const {parseRepo,analyze,instructions}=GG;
 const analysis=(docs,extra={})=>analyze({repo:'user/demo',files:Object.keys(docs),docs,...extra});
 const guidance=(docs,platform='mac')=>instructions(analysis(docs),{read:()=>platform,openLink:()=>''}).steps.map(s=>s.command).join('\n');
+test('each beginner lesson has four complete steps, a glossary, troubleshooting and a goal on every OS',()=>{
+ const ids=['link','choose','download','account','create','terminal','clone','run','issue','fork','pr','pages'];
+ assert.deepEqual(GG.course.map(item=>item.id),ids);
+ assert.equal(typeof GG.practice,'function');
+ for(const lesson of GG.course){
+   assert(lesson.title&&lesson.minutes>0&&lesson.goal&&lesson.terms.length);
+   for(const term of lesson.terms){
+     let found=false;
+     GG.word(term,{h:GG.html,popup:()=>{found=true}});
+     assert(found,term);
+   }
+   for(const platform of ['win','mac','linux']){
+     const body=lesson.render({platform,link:(url,label)=>label+' '+url,code:GG.html,
+       terminal:'示例终端',ui:{osSelect:'切换系统'}});
+     assert.equal(body.steps.length,4);
+     assert(body.done&&body.help.length===2&&body.help.every(Boolean));
+     assert(body.steps.every(row=>row.length>=2&&row.every(s=>typeof s==='string'&&s.trim())));
+     const output=JSON.stringify(body);
+     assert.doesNotMatch(output,/undefined|\[object Object\]/);
+     if(['terminal','run'].includes(lesson.id))assert.match(output,/示例终端/);
+     if(lesson.id==='run')assert(output.includes((platform==='win'?'py':'python3')+' -m http.server 8000 --bind 127.0.0.1'));
+   }
+ }
+});
 test('recognize project, SSH, branch and file links',()=>{
  for(const value of ['owner/repo','https://github.com/owner/repo.git','git@github.com:owner/repo.git','github.com/owner/repo/tree/main/sub','https://github.com/owner/repo/blob/v1/doc.md?raw=1#abc'])assert.equal(parseRepo(value),'owner/repo');
 });

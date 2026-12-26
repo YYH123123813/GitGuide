@@ -11,7 +11,7 @@ SOURCE_FILES=(
     'tools/build.py','tools/catalog.py','tools/daily.py','tools/discovery_art.py',
     'tools/evidence.py','tools/landscape.py','tools/manifests.py','tools/pages.py',
     'tools/rank.cjs','tools/snapshots.py',
-    'tests/analysis.test.cjs','tests/daily_test.py','tests/daily_ui.py','tests/discovery.py',
+    'tests/analysis.test.cjs','tests/course.py','tests/daily_test.py','tests/daily_ui.py','tests/discovery.py',
     'tests/editions.test.cjs','tests/live.py','tests/offline.py','tests/preview.py','tests/ui.py',
 )
 

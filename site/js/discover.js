@@ -197,9 +197,12 @@ function createDiscovery(ui){
       info=`<span>找到 ${items.length} 个${mine?'收藏':'项目'}</span>${mine?'':'<button data-feed="web">'+icon('github',16)+'去 GitHub 搜索</button>'}`;
     }else if(group===dailyId)info=dailyInfo();
     else if(!mine&&group)info=`<span>${groups[group]} · ${items.length} 个项目</span>`;
-    else if(!mine&&fresh){
-      const date=fresh.date===beijingDay()?fresh.date.slice(5).replace('-',' 月 ')+' 日':fresh.date+' · 最近一期';
-      info=`<button class="daily-entry" data-group="8">${pixelIcon('star',16)}<span>${h(date)} · GitHub 星数榜前 ${chart.notes.length} 名</span>${icon('arrow',15)}</button>`;
+    else if(!mine){
+      if(fresh){
+        const date=fresh.date===beijingDay()?fresh.date.slice(5).replace('-','月')+'日':fresh.date+' · 最近一期';
+        info=`<button class="daily-entry" data-group="8">${pixelIcon('star',16)}<span>${h(date)} · <span class="daily-subject">GitHub </span><span class="daily-rank">星数榜前 ${chart.notes.length} 名</span></span>${icon('arrow',15)}</button>`;
+      }else info='<span>热榜加载失败，<button data-action="reload">重新加载</button></span>';
+      info+='<a href="#learn" class="learn-entry">'+pixelIcon('book',16)+'<span>新手入门</span>'+icon('go',14)+'</a>';
     }
     $('.query-info').innerHTML=info;
     if($('#issue-day'))$('#issue-day').onchange=e=>ui.navigate('daily/'+e.target.value);

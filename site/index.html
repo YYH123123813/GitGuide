@@ -7,9 +7,9 @@
   <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self'; connect-src https://api.github.com https://raw.githubusercontent.com; img-src 'self' data:; base-uri 'none'; object-src 'none'; form-action 'none'">
   <meta name="referrer" content="no-referrer">
   <title>GitGuide · 发现好用的 GitHub 项目</title>
-  <meta name="description" content="每天更新 GitHub 星数百强榜。用中文读懂项目，按需求找工具。粘贴公开 GitHub 链接，看懂用途、技术栈、部署步骤和学习路线。">
-  <meta property="og:title" content="GitGuide · 每日 GitHub 星数百强榜">
-  <meta property="og:description" content="用中文看懂热门项目。读用途、查步骤，也可以粘贴 GitHub 链接自己解析。">
+  <meta name="description" content="从 12 节中文入门课学会使用 GitHub。按需求找工具，浏览每日星数百强榜，粘贴公开仓库链接查看用途、运行步骤和学习路线。">
+  <meta property="og:title" content="GitGuide · 用中文学 GitHub，发现好用的项目">
+  <meta property="og:description" content="12 节零基础实操课，每课一道互动练习。用中文读懂每日星数百强榜，按需求找工具。">
   <meta property="og:type" content="website">
   <link rel="icon" href="assets/guide.png">
   <link rel="stylesheet" href="style.css">
@@ -25,6 +25,8 @@
   <script src="js/briefs.js" defer></script>
   <script src="js/insights.js" defer></script>
   <script src="js/discover.js" defer></script>
+  <script src="js/course.js" defer></script>
+  <script src="js/practice.js" defer></script>
   <script src="js/lessons.js" defer></script>
   <script src="js/starters.js" defer></script>
   <script src="js/tutorial.js" defer></script>
@@ -48,7 +50,13 @@
       </div>
     </div>
   </header>
-  <main id="main" tabindex="-1"></main>
+  <main id="main" tabindex="-1">
+    <div class="wrap inner empty" role="status">
+      <img class="pixel" src="assets/guide.png" width="54" height="54" alt="">
+      <strong>正在打开 GitGuide…</strong>
+      <p>如果一直停在这里，请检查网络后刷新，或在系统浏览器中打开。</p>
+    </div>
+  </main>
   <noscript>请在浏览器设置中启用 JavaScript 后再使用 GitGuide。</noscript>
   <footer><div class="wrap footer-inner"><span>GitGuide</span><span>收藏和学习记录保存在本机</span><button data-action="privacy">关于解析</button></div></footer>
   <dialog id="reader" aria-labelledby="note-title"></dialog>

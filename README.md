@@ -1,6 +1,6 @@
 # GitGuide
 
-[打开 GitGuide](https://yyh123123813.github.io/GitGuide/) · [每日星数百强榜](https://yyh123123813.github.io/GitGuide/#daily) · [每日上新](https://yyh123123813.github.io/GitGuide/#daily/new)
+[打开 GitGuide](https://yyh123123813.github.io/GitGuide/) · [零基础入门](https://yyh123123813.github.io/GitGuide/learn.html) · [每日星数百强榜](https://yyh123123813.github.io/GitGuide/#daily) · [每日上新](https://yyh123123813.github.io/GitGuide/#daily/new)
 
 GitGuide 用中文介绍 GitHub 上的公开项目。打开网站或双击 **GitGuide.html** 就能开始。访客无需安装软件、注册 GitHub 账号或填写密钥。
 
@@ -11,7 +11,7 @@ GitGuide 用中文介绍 GitHub 上的公开项目。打开网站或双击 **Git
 3. **连续读笔记。** 点一张像素封面，看项目解决的麻烦、适用人群、第一次怎么试和注意事项。电脑按左右方向键切换，按 Esc 关闭。手机在笔记里左右滑动。点爱心加入「我的收藏」，不会改变 GitHub 上的 Star。
 4. **打开完整解析。** 「项目概览」用三步示例说明精选项目的用途。「技术栈」从语言、依赖与构建配置解释各项技术。「运行与部署」给出操作步骤、练习和注意事项。「学习路线」可以逐项打勾。点「返回项目笔记」能回到原来的列表位置。
 5. **试试自己的仓库。** 在发现页或「项目解析」粘贴 https://github.com/markedjs/marked 。先看它怎样处理 Markdown，再对照项目原文与作者示例。也可以输入 `markedjs/marked`。
-6. **继续学 GitHub。** 「GitHub 入门」有 6 节课，涵盖找链接、下载安装、终端、Fork、Issue 和 Pull Request。「术语词典」支持中英文搜索。
+6. **从零开始学 GitHub。** [入门课程](https://yyh123123813.github.io/GitGuide/learn.html) 共 12 节，带站内练习和常见错误解答。只想安装软件，可以直接看[按设备选安装包](https://yyh123123813.github.io/GitGuide/learn.html?lesson=download)。想做网页，先跟着[本地预览](https://yyh123123813.github.io/GitGuide/learn.html?lesson=run)练习，再学发布。网页版可以点「复制本课链接」分享。入门直达页只加载课程和词典所需的文件，切换到项目解析、收藏或发现项目会打开完整站点。课程勾选进度保存在当前浏览器。
 
 ## 联网与离线
 
@@ -95,11 +95,12 @@ python3 -B tools/build.py
 python3 -B tools/pages.py
 ```
 
-界面测试使用 Python Playwright 和 Chromium。以下四组测试离线运行或模拟网络响应。
+界面测试使用 Python Playwright 和 Chromium。以下五组测试离线运行或模拟网络响应。
 
 ```sh
 python3 -B tests/offline.py
 python3 -B tests/ui.py
+python3 -B tests/course.py
 python3 -B tests/discovery.py
 python3 -B tests/daily_ui.py
 ```

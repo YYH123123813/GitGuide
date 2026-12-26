@@ -53,8 +53,13 @@ class DailyTests(unittest.TestCase):
             with self.assertRaises(ValueError):pages.bundle(source)
         public=pages.bundle(source,require_today=False)
         self.assertRegex(public['index.html'].decode(),r'js/daily\.js\?v=[a-f0-9]{12}')
-        self.assertEqual(set(public),set(source)|{'edition.json'})
-        self.assertTrue(all(name in ('style.css','index.html','edition.json') or name.startswith(('assets/','js/'))
+        self.assertEqual(set(public),set(source)|{'edition.json','learn.html'})
+        course=public['learn.html'].decode()
+        self.assertIn('data-course-entry',course)
+        self.assertNotIn('daily.js',course)
+        for name in pages.COURSE_SCRIPTS:
+            self.assertIn(name+'?v=',course)
+        self.assertTrue(all(name in ('style.css','index.html','learn.html','edition.json') or name.startswith(('assets/','js/'))
                             for name in public))
         self.assertEqual(json.loads(public['edition.json'])['date'],daily.load_js(daily.OUTPUT)['issues'][0]['date'])
         source['js/daily.js']=b'window.dailyFeed={description:"assets/fake.png"};'

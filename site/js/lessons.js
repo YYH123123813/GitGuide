@@ -27,14 +27,17 @@ const glossary=[
  ['Localhost','本机地址','指向你当前设备的地址，通常用来试跑网页。','把 localhost 分享给朋友，他们打开的是自己的电脑。'],
  ['CLI','命令行工具','用输入指令的方式调用功能的程序。','git 是管理代码版本的命令行工具。']
 ];
-const lessons=[
- ['link','认识仓库，复制链接','找到项目地址、说明书和作者。'],
- ['download','下载和安装项目','分清现成软件、源码压缩包和克隆。'],
- ['terminal','第一次打开终端','找到项目目录，输入第一条命令。'],
- ['fork','收藏和修改项目','用自己的副本练习分支与提交。'],
- ['issue','遇到问题怎么办','读懂报错、搜索 Issue，再描述问题。'],
- ['pr','提交第一个改动','检查修改，尝试创建 Pull Request。']
-];
+glossary.push(
+ ['Assets','发布附件','作者在某个发布版本下提供的文件，可能含安装包、校验文件和源码。','看清系统和处理器再选文件，别只看下载次数。'],
+ ['Source code','源代码','开发者编写的文件，通常需要开发环境才能运行。','Source code (zip) 可以用来阅读或修改项目。'],
+ ['Watch','关注通知','选择需要接收的仓库活动提醒。','只想了解新版本，可以选 Custom，再勾选 Releases。'],
+ ['Public','公开可见','所有人都可以查看公开仓库的内容。','公开不代表允许随意转发或商用，先看许可证。'],
+ ['Private','私有仓库','只有获得权限的用户可以查看仓库。','个人练习可以先选 Private。'],
+ ['Merge','合并','把一个分支里的改动整合到另一个分支。','将 learn-readme 的改动加入自己的默认分支。'],
+ ['GitHub Pages','静态网站托管','把仓库里的网页文件发布到公开网址。','适合个人介绍、项目文档等静态页面。']
+);
+const groups=['找项目和装软件','账号和基础操作','运行和排错','协作和发布'];
+const number=i=>String(i+1).padStart(2,'0');
 const os=read=>read('os',/Win/i.test(navigator.platform)?'win':/Mac/i.test(navigator.platform)?'mac':'linux');
 function osSelect(read){
  return `<div class="os-pick" aria-label="选择系统">${[['mac','macOS'],['win','Windows'],['linux','Linux']].map(([key,name])=>`<button data-action="os" data-os="${key}" aria-pressed="${os(read)===key}">${name}</button>`).join('')}</div>`;
@@ -47,42 +50,63 @@ function terminalHelp(read){
   })[os(read)];
 }
 function learn(id,ui){
- const {openLink:link,code,addressHelp,task,read,progress}=ui;
- const n=Math.max(0,lessons.findIndex(item=>item[0]===id)),[slug,title,subtitle]=lessons[n];
- const steps=[
- [addressHelp(),
-  `<h3>看懂仓库首页</h3><p>默认打开的 <b>Code</b> 页列出项目文件。往下滚动找到 <b>README</b>，它相当于项目说明书。先看截图或 Demo，确认是不是你要找的工具。</p>
-  <div class="fake-repo"><div class="between"><strong>${icon('github')} vuejs / core</strong><span>☆ Star</span></div><div class="between"><span>⑂ main ▾</span><b>&lt;&gt; Code ▾</b></div>
-  <div>${icon('folder',16)} packages <small>代码目录</small></div><div>${icon('file',16)} README.md <small>使用说明</small></div><div>${icon('file',16)} LICENSE <small>使用条件</small></div></div>
-  <p>英文看不懂时，用浏览器的「翻译成中文」。命令和文件名请对照英文原文，翻译后复制可能会出错。</p>`,
-  `<h3>练习一下</h3><p>点开 ${link('https://github.com/vuejs/core','Vue 的仓库')}，在 README 里找到教程链接。再复制地址，回首页试一次解析。</p>`],
- [`<h3>想直接用软件</h3><p>先找 README 里的官网或在线演示。需要安装时，点右侧 <b>Releases</b>，选带 Latest 标记的正式版，展开下方的 Assets。</p>
-  <p>Windows 常见 .exe 或 .msi，Mac 常见 .dmg 或 .pkg。Mac 点左上角苹果菜单 → 关于本机，Apple 芯片选 arm64，Intel 选 x64。只从可信作者的正式发布页下载，保留系统安全检查。</p>`,
-  `<h3>想阅读或学习代码</h3><p>回到 Code 页，点绿色 <b>Code</b> 按钮，选择 <b>Download ZIP</b>。下载完成后先解压，打开带有 README 的那层文件夹。它就是后面所说的「项目根目录」。</p><p>如果只看到 Source code (zip)，说明这一项提供的是源码。缺少安装包时，可以继续读 README 的 Installation 一节。</p>`,
-  `<h3>想持续接收代码更新</h3><p>安装 ${link('https://git-scm.com/downloads','Git')} 后打开终端，输入下方命令。以 Vue 为例，运行后当前目录会多出一个 core 文件夹。</p>${code('git clone https://github.com/vuejs/core.git')}<p>第一次尝试可以只下载 ZIP。已经下载过的项目不要重复覆盖。</p>`],
- [`<h3>打开窗口</h3>${osSelect(read)}<p>${terminalHelp(read)}</p>`,
-  `<h3>确认当前位置</h3><p>下面两行分别显示当前目录和文件列表。点复制，粘贴到终端，再按回车。能看到 README 或项目的配置清单就找对了。</p>${code(os(read)==='win'?'Get-Location\nGet-ChildItem':'pwd\nls')}`,
-  `<h3>看懂运行结果</h3><p>以检查 Git 为例。看到 git version 和一串数字就说明装好了。如果提示 command not found 或「无法识别」，先 ${link('https://git-scm.com/downloads','安装 Git')}，关闭终端再重新打开。</p>${code('git --version')}<p>启动网站后，终端可能一直显示日志。保持窗口开启，把它显示的 http://localhost 地址复制到浏览器。要停止服务时回到该窗口按 Ctrl + C，Mac 也是 Ctrl。</p>`],
- [`<h3>先收藏</h3><p>在 ${link('https://github.com/signup','GitHub 注册')} 并登录，打开感兴趣的仓库，点右上角 Star。再点自己的头像 → Your stars，就能找回它。</p>`,
-  `<h3>在自己的副本里练习</h3><p>用 ${link('https://github.com/octocat/Hello-World','Hello-World 示例仓库')} 练习。点右上角 Fork → Create a new fork，确认 Owner 是你自己，点 Create fork。页面左上角应该变成「你的名字 / Hello-World」。公开仓库的副本通常也公开，练习时只写公开内容。</p>`,
-  `<h3>单独建个分支，保存第一次修改</h3><p>点文件列表左上角的分支名，输入 <b>learn-readme</b>，选择 Create branch。打开 README，点铅笔图标，在末尾加一行练习文字。点 Commit changes，填写「练习修改项目说明」，确认提交到 learn-readme。</p><p>切换回默认分支，新文字应该还没出现。切回 learn-readme 又能看到了。</p>`],
- [`<h3>缩小问题范围</h3><p>先看终端最后几行。找不到命令时检查安装和版本，找不到文件时检查所在目录，提示端口被占用时先停掉自己上一次启动的服务。</p>`,
-  `<h3>搜索已经解决的问题</h3><p>点仓库上方 Issues，搜索框中去掉 is:open，输入错误名和一两个关键词，例如 EADDRINUSE。点开 Closed 记录，优先看维护者的说明。看不到 Issues 时，查阅 README 里的 Support 链接。</p>`,
-  `<h3>还没解决，再考虑提问</h3><p>在 New issue 里按作者的模板填写。下面这段可以先复制到本地补全，检查无误后自行提交。请删掉日志中的密钥、账号、个人路径和敏感数据。</p>${code('我在做什么\\n系统、项目版本和运行环境\\n最少复现步骤\\n预期结果\\n实际结果和脱敏后的错误信息\\n已经尝试过的方法'.replaceAll('\\n','\n'))}`],
- [`<h3>先确认投稿规则</h3><p>在项目首页找 CONTRIBUTING.md，确认改动符合维护者的要求。练习时请使用自己的仓库和分支，避免给原作者发测试请求。</p>`,
-  `<h3>比较两个版本</h3><p>打开自己副本的 Pull requests → New pull request。如果有跨仓库选择，确认 base repository 和 head repository 都是自己的副本。base 选默认分支，compare 选 learn-readme。</p><p>下方绿色代表新增，红色代表删除。只应看到上一课添加的文字。发现额外文件、密钥或个人信息时先返回检查。</p>`,
-  `<h3>说明为什么做这次修改</h3><p>点 Create pull request，写清改了什么、为什么改、怎么验证。只想练习可以到这里停下。准备好后再提交，之后到 Conversation 查看反馈，Files changed 查看差异。</p><p>若要继续修改，向同一个来源分支提交新版本，页面会自动更新。</p>`]
- ][n];
- const keys=lessons.map(l=>'lesson-'+l[0]);
- document.title=title+' · GitGuide';
- document.querySelector('main').innerHTML=`<div class="wrap inner"><div class="page-heading"><h1>GitHub 入门</h1><p>从复制链接开始，跟着做完第一次代码修改。</p></div>
- <div class="columns"><aside class="side"><h2>入门课程</h2>${progress(keys)}<div class="lesson-nav">${lessons.map(([s,t],i)=>`<a href="#learn/${s}" ${n===i?'aria-current="page"':''}><span>0${i+1}</span>${t}</a>`).join('')}</div></aside>
- <article class="panel prose lesson"><span class="pill">第 ${n+1} 课</span><h2>${title}</h2><p>${subtitle}</p>
- ${steps.map(b=>`<section>${b}</section>`).join('')}
- <div class="lesson-status">${lessons.map(([s],i)=>`<label ${i===n?'':'hidden'} class="task-check"><input type="checkbox" data-task="lesson-${s}" ${read('checks',{})[keys[i]]?'checked':''}><span>${icon('check',16)}</span>我已完成本课练习</label>`).join('')}</div>
- <div class="between end">${n?`<a class="btn" href="#learn/${lessons[n-1][0]}">上一课</a>`:'<a href="#home" class="btn">去解析</a>'}<a class="btn primary" href="#${n===lessons.length-1?'home':'learn/'+lessons[n+1][0]}">${n===lessons.length-1?'回到首页':'下一课'}${icon('arrow',17)}</a></div></article></div>
- </div>`;
+ const {openLink:link,code,task,read,progress,h}=ui;
+ const list=GG.course;
+ const n=Math.max(0,list.findIndex(l=>l.id===id)),lesson=list[n];
+ const checks=read('checks',{}),keys=list.map(l=>'lesson-'+l.id);
+ const body=lesson.render({link,code,ui:{osSelect:osSelect(read)},terminal:'<p>'+terminalHelp(read)+'</p>',platform:os(read)});
+ const jump=(slug,label)=>`<a href="#learn/${slug}">${label} ${icon('go',14)}</a>`;
+ const parts=body.steps.map(([head,...text],i)=>`<section class="learn-step">
+   <h3><span>${i+1}</span>${head}</h3>
+   ${text.map(p=>p.startsWith('<div')?p:'<p>'+p+'</p>').join('')}
+ </section>`).join('');
+ const nav=list.map(({id,title},i)=>`${i%3===0?`<strong>${groups[i/3]}</strong>`:''}
+   <a href="#learn/${id}" ${i===n?'aria-current="page"':''} class="${checks[keys[i]]?'done':''}">
+    <span>${number(i)}</span>${title}${icon('check',15)}</a>`).join('');
+ const mobile=groups.map((name,g)=>`<optgroup label="${name}">${list.slice(g*3,g*3+3).map((l,i)=>`<option value="${l.id}" ${l===lesson?'selected':''}>${checks['lesson-'+l.id]?'✓ ':''}${number(g*3+i)}　${l.title}</option>`).join('')}</optgroup>`).join('');
+ document.title=lesson.title+' · GitHub 入门 · GitGuide';
+ const main=document.querySelector('main');
+ main.innerHTML=`<div class="wrap inner academy">
+  <div class="page-heading"><h1>GitHub 入门</h1>
+    <p>12 节实操课，无需登录就能练习。</p>
+    <div class="course-goals">${jump('download','下载软件')}${jump('run','运行网页')}${jump('issue','解决报错')}</div>
+  </div>
+  <div class="columns">
+   <aside class="side">
+    <h2>课程目录</h2>${progress(keys)}
+    <select class="course-select" aria-label="选择入门课程">${mobile}</select>
+    <nav aria-label="入门课程" class="lesson-nav">${nav}</nav>
+   </aside>
+   <article class="panel prose lesson" data-lesson="${lesson.id}">
+    <div class="course-meta"><span class="pill">第 ${n+1} 课</span><span>约 ${lesson.minutes} 分钟</span>
+      ${main.dataset.courseUrl&&/^https?:$/.test(location.protocol)?'<button data-action="share-lesson">'+icon('copy',15)+'复制本课链接</button>':''}
+    </div>
+    <h2>${lesson.title}</h2><p>${lesson.goal}</p>
+    <div class="course-terms">点词看解释 ${lesson.terms.map(t=>`<button class="word" data-action="word" data-word="${h(t)}">${h(t)}</button>`).join('')}</div>
+    ${parts}
+    <details class="course-help"><summary>${icon('help',18)}${body.help[0]}</summary><p>${body.help[1]}</p></details>
+    <div class="lesson-status"><strong>完成标志</strong><p>${body.done}</p>${task(keys[n],'我已完成本课练习',!!checks[keys[n]])}</div>
+    <div class="course-next">${n?`<a class="btn" href="#learn/${list[n-1].id}">${icon('back',17)} 上一课</a>`:'<a class="btn" href="#home">去解析</a>'}
+      ${n+1<list.length?`<a class="btn primary" href="#learn/${list[n+1].id}">下一课 ${icon('arrow',17)}</a>`:'<a class="btn primary" href="#discover">去发现项目</a>'}
+    </div>
+    ${n+1<list.length?`<p class="coming-up">下一课 · ${list[n+1].title}</p>`:''}
+   </article>
+  </div></div>`;
+ GG.practice(main.querySelector('.lesson'),lesson.id,ui,os(read));
+ const picker=main.querySelector('.course-select');
+ picker.onchange=()=>ui.navigate('learn/'+picker.value);
+ const current=main.querySelector('.lesson-nav [aria-current]');
+ const side=main.querySelector('.side');
+ if(current.offsetTop+current.offsetHeight>side.clientHeight)side.scrollTop=current.offsetTop-side.clientHeight/2;
 }
+function updateCourseProgress(ui,checked){
+ const here=document.querySelector('.lesson-nav [aria-current]');
+ here.classList.toggle('done',checked);
+ const option=document.querySelector('.course-select').selectedOptions[0];
+ option.textContent=(checked?'✓ ':'')+option.textContent.replace(/^✓ /,'');
+ document.querySelector('.side .progress').outerHTML=ui.progress(GG.course.map(l=>'lesson-'+l.id));
+}
+
 function words({h}){
  document.title='术语词典 · GitGuide';
  document.querySelector('main').innerHTML=`<div class="wrap inner"><div class="page-heading"><h1>术语词典</h1><p>看不懂的英文，换一句简单的话来解释。</p></div>
@@ -101,5 +125,5 @@ function word(term,{h,popup}){
  const g=glossary.find(([word])=>word===term);
  if(g)popup(g[0]+' · '+g[1],`<div class="prose"><p>${h(g[2])}</p><p>${h(g[3])}</p></div><a class="btn end" href="#words">打开术语词典</a>`);
 }
-Object.assign(window.GG,{learn,word,words,os,osSelect,terminalHelp});
+Object.assign(window.GG,{learn,updateCourseProgress,word,words,os,osSelect,terminalHelp});
 })();

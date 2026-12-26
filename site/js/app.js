@@ -113,7 +113,12 @@ function progress(keys){
   return `<div class="progress"><span>已完成 <b>${count} / ${keys.length}</b></span><progress value="${count}" max="${keys.length}"></progress></div>`;
 }
 const ui={h,note,read,write,stars,openLink,code,addressHelp,task,progress,popup,navigate,fromNote:path=>state.fromNote=path};
-const discovery=GG.createDiscovery(ui);
+const courseEntry=document.body.hasAttribute('data-course-entry');
+const discovery=courseEntry?null:GG.createDiscovery(ui);
+if(courseEntry){
+  const count=read('saved',[])?.length;
+  if(count){$('#saved-count').hidden=false;$('#saved-count').textContent=count}
+}
 function returnLink(){
   return state.fromNote?`<a href="#${h(state.fromNote)}">${icon('back',17)}返回项目笔记</a>`:`<a href="#home">${icon('back',17)}解析其他项目</a>`;
 }
@@ -180,7 +185,12 @@ async function live(input,tab,force=false){
 function route(){
   if(dialog.open)dialog.close();
   state.controller?.abort();state.current=null;
-  const [page,id,rest,tab]=location.hash.slice(1).split('/');
+  let [page,id,rest,tab]=location.hash.slice(1).split('/');
+  if(courseEntry){
+    if(!page){page='learn';id=new URLSearchParams(location.search).get('lesson')}
+    // The course entry omits the catalog and report code. Open other views in the full site.
+    if(!['learn','words'].includes(page)){location.replace('index.html'+location.hash);return}
+  }
   if(!['demo','snapshot','repo'].includes(page))state.fromNote=null;
   if(['','discover','daily','saved','note','saved-note'].includes(page)){
     const mine=page.startsWith('saved');
@@ -188,7 +198,7 @@ function route(){
     discovery.show(mine,page.endsWith('note')&&id&&rest?id+'/'+rest:null,page==='daily'?(id||'latest'):null);
     return;
   }
-  discovery.leave();
+  discovery?.leave();
   setNav(['learn','words'].includes(page)?page:'home');
   if(page==='demo'){
     const item=examples.find(e=>e.key===id);
@@ -208,18 +218,32 @@ function route(){
     let repo;
     try{repo=parseRepo(id+'/'+rest)}catch{home();return}
     live(repo,tab);
-  }else if(page==='learn')GG.learn(id,ui);
+  }else if(page==='learn'){
+    if(GG.course&&GG.learn&&GG.practice)GG.learn(id,ui);
+    else main.innerHTML='<div class="wrap empty"><h2>课程没有加载完整</h2><p>请检查网络后刷新页面，或在系统浏览器中打开。</p><button class="btn" data-action="reload">重新加载</button></div>';
+  }
   else if(page==='words')GG.words(ui);
   else home();
   main.focus({preventScroll:true});window.scrollTo(0,0);
 }
-async function copyText(button){
-  const text=button.closest('.cmd').querySelector('code').textContent;
+async function clipboard(text){
   let ok=false;
   try{await navigator.clipboard.writeText(text);ok=true}catch{
     const q=document.createElement('textarea');q.value=text;q.className='clip';document.body.append(q);
     q.select();try{ok=document.execCommand('copy')}catch{}q.remove();
   }
+  return ok;
+}
+async function copyLesson(button){
+  const url=new URL(main.dataset.courseUrl,location.href);
+  const id=button.closest('[data-lesson]').dataset.lesson;
+  if(id!=='link')url.searchParams.set('lesson',id);
+  if(await clipboard(url.href)){note('已复制本课链接');return}
+  popup('复制本课链接','<p>长按或选中下面的网址，选择「复制」。</p><input class="share-url" aria-label="本课链接" readonly value="'+h(url.href)+'">');
+  $('.share-url').select();
+}
+async function copyText(button){
+  const ok=await clipboard(button.closest('.cmd').querySelector('code').textContent);
   if(ok){button.innerHTML=icon('check',17);setTimeout(()=>button.innerHTML=icon('copy',17),1800);note('已复制到剪贴板')}
   else{const range=document.createRange();range.selectNodeContents(button.parentNode.querySelector('code'));getSelection().removeAllRanges();getSelection().addRange(range);note('已选中，请按 Ctrl + C 或 ⌘ + C 复制')}
 }
@@ -250,11 +274,13 @@ document.addEventListener('click',e=>{
     break;
   }
   case 'retry':route();break;
+  case 'reload':location.reload();break;
+  case 'share-lesson':copyLesson(el);break;
   case 'copy':copyText(el);break;
   case 'word':GG.word(el.dataset.word,ui);break;
   case 'os':{
     const y=window.scrollY;write('os',el.dataset.os);
-    if(state.current)showResult(state.current,'start');else GG.learn('terminal',ui);
+    if(state.current)showResult(state.current,'start');else GG.learn(document.querySelector('[data-lesson]')?.dataset.lesson,ui);
     window.scrollTo(0,y);break;
   }
  }
@@ -263,6 +289,7 @@ document.addEventListener('change',e=>{
  const el=e.target;
  if(!el.matches('[data-task]'))return;
  const checks=read('checks',{});checks[el.dataset.task]=el.checked;write('checks',checks);
+ if(el.closest('.lesson-status')){GG.updateCourseProgress(ui,el.checked);return}
  const keys=[...document.querySelectorAll('[data-task]')].map(el=>el.dataset.task);
  if($('.progress'))$('.progress').outerHTML=progress(keys);
 });

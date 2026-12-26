@@ -80,7 +80,7 @@ with sync_playwright() as pw:
         openpage('learn')
         check('看懂仓库首页')
         l('.lesson-status label:visible').click()
-        expect(l('.progress b')).to_have_text('1 / 6')
+        expect(l('.progress b')).to_have_text('1 / 12')
         openpage('words')
         l('input[type=search]').fill('fork')
         check('创建自己的副本')
@@ -108,7 +108,7 @@ with sync_playwright() as pw:
         for key in ['vue','next','vite','dify','fastapi','react']:
             openpage('demo/'+key+'/start');width();check('怎样发布')
             assert l('.cmd').count()>=3
-        for slug in ['link','download','terminal','fork','issue','pr']:
+        for slug in ['link','choose','download','account','create','terminal','clone','run','issue','fork','pr','pages']:
             openpage('learn/'+slug);width();check('我已完成')
         for t in ['home','demo/vue/stack','demo/dify/start','words']:
             openpage(t);width()
