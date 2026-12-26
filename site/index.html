@@ -1,0 +1,58 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="color-scheme" content="light dark">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self'; connect-src https://api.github.com https://raw.githubusercontent.com; img-src 'self' data:; base-uri 'none'; object-src 'none'; form-action 'none'">
+  <meta name="referrer" content="no-referrer">
+  <title>GitGuide · 发现好用的 GitHub 项目</title>
+  <meta name="description" content="每天更新 GitHub 星数百强榜。用中文读懂项目，按需求找工具。粘贴公开 GitHub 链接，看懂用途、技术栈、部署步骤和学习路线。">
+  <meta property="og:title" content="GitGuide · 每日 GitHub 星数百强榜">
+  <meta property="og:description" content="用中文看懂热门项目。读用途、查步骤，也可以粘贴 GitHub 链接自己解析。">
+  <meta property="og:type" content="website">
+  <link rel="icon" href="assets/guide.png">
+  <link rel="stylesheet" href="style.css">
+  <script src="js/icons.js" defer></script>
+  <script src="js/snapshots.js" defer></script>
+  <script src="js/daily.js" defer></script>
+  <script src="js/editions.js" defer></script>
+  <script src="js/analyze.js" defer></script>
+  <script src="js/catalog.js" defer></script>
+  <script src="js/evidence.js" defer></script>
+  <script src="js/pixels.js" defer></script>
+  <script src="js/shelf.js" defer></script>
+  <script src="js/briefs.js" defer></script>
+  <script src="js/insights.js" defer></script>
+  <script src="js/discover.js" defer></script>
+  <script src="js/lessons.js" defer></script>
+  <script src="js/starters.js" defer></script>
+  <script src="js/tutorial.js" defer></script>
+  <script src="js/app.js" defer></script>
+</head>
+<body>
+  <header class="bar">
+    <div class="bar-inner wrap">
+      <a class="brand" href="#discover" aria-label="GitGuide 首页"><img src="assets/guide.png" alt="" width="40" height="40">GitGuide</a>
+      <nav aria-label="主导航">
+        <a href="#discover" data-tab="discover"><span data-pixel="compass"></span>发现项目</a>
+        <a href="#home" data-tab="home"><span data-pixel="terminal"></span>项目解析</a>
+        <a href="#learn" data-tab="learn"><span data-pixel="book"></span>GitHub 入门</a>
+        <a href="#words" data-tab="words"><span data-pixel="lexicon"></span>术语词典</a>
+      </nav>
+      <div class="tools">
+        <a class="library" href="#saved" aria-label="我的收藏"><span data-pixel="heart"></span><span>我的收藏</span><span id="saved-count" hidden></span></a>
+        <button class="icon-btn" data-action="history" aria-label="解析历史" title="解析历史"><span data-icon="history"></span></button>
+        <span class="divider"></span>
+        <button class="icon-btn" data-action="theme" aria-label="切换深色模式"><span data-icon="moon"></span></button>
+      </div>
+    </div>
+  </header>
+  <main id="main" tabindex="-1"></main>
+  <noscript>请在浏览器设置中启用 JavaScript 后再使用 GitGuide。</noscript>
+  <footer><div class="wrap footer-inner"><span>GitGuide</span><span>收藏和学习记录保存在本机</span><button data-action="privacy">关于解析</button></div></footer>
+  <dialog id="reader" aria-labelledby="note-title"></dialog>
+  <dialog id="modal" aria-labelledby="modal-title"></dialog>
+  <div role="status" id="notice" aria-live="polite"></div>
+</body>
+</html>

@@ -1,0 +1,214 @@
+const {test}=require('node:test');
+const assert=require('node:assert/strict');
+global.window=global;
+for (const src of ['snapshots','analyze','catalog','evidence','pixels','shelf','insights','lessons','starters','tutorial']) require('../site/js/'+src+'.js');
+const {parseRepo,analyze,instructions}=GG;
+const analysis=(docs,extra={})=>analyze({repo:'user/demo',files:Object.keys(docs),docs,...extra});
+const guidance=(docs,platform='mac')=>instructions(analysis(docs),{read:()=>platform,openLink:()=>''}).steps.map(s=>s.command).join('\n');
+test('recognize project, SSH, branch and file links',()=>{
+ for(const value of ['owner/repo','https://github.com/owner/repo.git','git@github.com:owner/repo.git','github.com/owner/repo/tree/main/sub','https://github.com/owner/repo/blob/v1/doc.md?raw=1#abc'])assert.equal(parseRepo(value),'owner/repo');
+});
+test('reject non-repositories',()=>{
+ for(const value of ['','https://github.com/name','https://other.example/a/b','https://github.com.evil.example/a/b','https://github.com/topics/ai','file:///a/b','https://user:pass@github.com/a/b'])assert.throws(()=>parseRepo(value));
+});
+test('use the declared package manager and only existing npm scripts',()=>{
+ const docs={'package.json':JSON.stringify({scripts:{start:'node server.js'},packageManager:'pnpm@10.1.1'})};
+ assert.match(guidance(docs),/pnpm run start/);assert.doesNotMatch(guidance(docs),/run dev|run build/);
+});
+test('distinguish root documents, static sites and missing files',()=>{
+ assert.equal(analysis({'README.md':''}).kind,'reading');
+ assert.equal(analysis({'README.md':''},{partial:true}).kind,'generic');
+ assert.equal(analysis({'index.html':''}).kind,'static');
+});
+test('do not convert untrusted script definitions into shell input',()=>{
+ const commands=guidance({'package.json':JSON.stringify({scripts:{dev:'custom_command'},packageManager:'unknown'})});
+ assert.doesNotMatch(commands,/custom_command/);
+ assert.match(commands,/npm run dev/);
+});
+test('recognize Python dependencies, app entry and platform',()=>{
+ const docs={'main.py':'app = FastAPI()','requirements.txt':'fastapi[standard]==0.123\npandas\n# flask'};
+ const names=analysis(docs).stack.map(n=>n.name);
+ assert(names.includes('FastAPI')&&names.includes('Pandas')&&!names.includes('Flask'));
+ assert.match(guidance(docs),/uvicorn main:app/);assert.match(guidance(docs,'win'),/Scripts\\python\.exe/);
+});
+test('detect deployment definitions and avoid inventing ports',()=>{
+ const commands=guidance({'compose.yml':''});
+ assert.match(commands,/docker compose -f compose.yml up -d/);assert.doesNotMatch(commands,/8080/);
+});
+test('six included examples use the common analysis model',()=>{
+ assert.equal(GG.examples.length,6);
+ for (const ex of GG.examples){
+  const data=analyze(ex.sample);assert.equal(data.kind,ex.key);assert(data.stack.length>=2);
+  assert(instructions(data,{read:()=>'mac',openLink:()=>''}).steps.length>=4);
+ }
+});
+test('every curated note has a real source, unique repository, artwork and runnable first exercise',()=>{
+ assert.equal(new Set(GG.shelf.map(n=>n.repo)).size,38);
+ assert.equal(GG.shelf.filter(n=>n.demo).length,6);
+ for(const n of GG.shelf){
+  assert.equal(parseRepo(n.repo),n.repo);
+  assert(scenes[n.art]&&n.flow.split(" → ").length===3&&n.problem&&n.solution&&n.people&&n.trial&&n.limit&&n.asof);
+  assert(Number.isFinite(n.stars));
+  assert.equal(new URL(n.url).protocol,'https:');
+  assert.equal(GG.feature(n.repo.toUpperCase()),n);
+  assert.equal(analysis({},{repo:n.repo}).insight.headline,n.headline);
+ }
+ assert.equal(GG.feature('zhayujie/ChatGPT-on-WeChat'),GG.feature('zhayujie/CowAgent'));
+});
+test('look for the actual task in the description, README sections, topic names and Chinese intros',()=>{
+ const examples=[
+  [{description:'A markdown parser and compiler. Built for speed.'},'Markdown'],
+  [{description:'High performance software',readme:'## Why this exists\nA speech-to-text engine for interviews.'},'录音'],
+  [{topics:['file-sharing']},'传文件'],
+  [{readme:'# 备忘录\n这是一个简单的待办应用。'},'待办'],
+  [{description:'Merge and split PDF files in your browser'},'PDF'],
+  [{description:'从图片中提取文字的 OCR 工具'},'图片'],
+  [{description:'Text-to-speech software'},'读出声'],
+  [{description:'A task tracker using a web framework'},'待办']
+ ];
+ for(const [meta,expected] of examples){
+  const {insight}=analysis({},meta);
+  assert(!insight.unknown,JSON.stringify(meta));
+  assert(insight.solution.includes(expected),insight.solution);
+  assert(insight.quote.includes(insight.keyword));
+ }
+});
+test('dependency names and example code do not by themselves establish the user problem',()=>{
+ const result=analysis({'package.json':'{"dependencies":{"react":"1"}}'},{readme:'# App\n## Features\n```js\n// file-sharing and web scraping\n```'});
+ assert(result.insight.unknown);
+ assert(!result.insight.people);
+});
+test('README badges and build references are not a product description',()=>{
+ const {description,insight}=analysis({},{readme:'[ci-badge]: https://example.com/workflows/ci.yml/badge.svg\n\nA markdown parser built for speed.'});
+ assert.equal(description,'A markdown parser built for speed.');
+ assert.equal(insight.keyword,'markdown parser');
+});
+test('distinguishes catalog language and live Flutter configuration',()=>{
+ const repo='localsend/localsend';
+ const partial=analysis({},{repo,partial:true});
+ assert.match(partial.stack.find(s=>s.name==='Dart').evidence,/快照/);
+ const live=analysis({'app/pubspec.yaml':'dependencies:\n  flutter:\n    sdk: flutter'},{repo});
+ assert(live.stack.some(s=>s.name==='Flutter'&&s.path==='app/pubspec.yaml'));
+ assert(!live.stack.find(s=>s.name==='Dart').evidence);
+});
+const fromShelf=repo=>analyze(GG.snapshot(repo));
+const exercise=(d,platform='mac')=>instructions(d,{read:()=>platform,openLink:()=>''});
+test('all 38 reports have dated evidence and exercises for each desktop platform',()=>{
+  assert.equal(Object.keys(projectFiles).length,32);
+  for(const item of GG.shelf){
+    const d=fromShelf(item.repo.toUpperCase());
+    assert.equal(d.repo,item.repo);
+    assert.match(d.snapshot||d.sample,/^\d{4}-\d\d-\d\d$/);
+    assert.equal(GG.snapshotRoute(item.repo),item.demo?'demo/'+item.demo:'snapshot/'+item.repo);
+    assert(d.stack.length&&d.paths.length&&d.files.includes(d.readme),d.repo);
+    assert(d.stack.every(s=>!s.path||d.files.includes(s.path)),d.repo);
+    assert(d.manifests.every(f=>d.files.includes(f)),d.repo);
+    for(const p of ['mac','win','linux']){
+      const {steps,deploy}=exercise(d,p);
+      assert(steps.length>=3&&deploy.length>0,d.repo);
+      assert(!JSON.stringify({steps,deploy}).includes('undefined'));
+    }
+  }
+  assert.equal(GG.snapshot('zhayujie/ChatGPT-on-WeChat').repo,'zhayujie/CowAgent');
+  assert.equal(GG.snapshot('random/project'),undefined);
+});
+test('select the actual app in mixed trees and distinguish native build tools from Python apps',()=>{
+  const local=fromShelf('localsend/localsend');
+  assert.equal(local.kind,'flutter');
+  assert.equal(local.flutter,'app/pubspec.yaml');
+  const commands=exercise(local).steps.map(s=>s.command).join('\n');
+  assert.match(commands,/cd app\nflutter pub get/);
+  assert.match(commands,/flutter run/);
+  assert.doesNotMatch(commands,/cargo build/);
+  assert.equal(fromShelf('AppFlowy-IO/AppFlowy').flutter,'frontend/appflowy_flutter/pubspec.yaml');
+  assert.equal(fromShelf('godotengine/godot').nativeBuild,'SConstruct');
+  assert.equal(fromShelf('KDE/krita').readme,'README.md');
+  for(const repo of ['godotengine/godot','KDE/krita','obsproject/obs-studio','KDE/kdenlive']){
+    const d=fromShelf(repo);
+    assert.equal(d.kind,'native');
+    assert.doesNotMatch(JSON.stringify(exercise(d)),/pip install/);
+  }
+  assert.equal(fromShelf('open-webui/open-webui').readme,'README.md');
+  assert.equal(fromShelf('krahets/hello-algo').kind,'reading');
+});
+test('curated exercises use local-only ports and OS-specific paths',()=>{
+  for(const repo of ['n8n-io/n8n','louislam/uptime-kuma','open-webui/open-webui','Stirling-Tools/Stirling-PDF','nocodb/nocodb']){
+    const commands=exercise(fromShelf(repo)).steps.map(s=>s.command).join('\n');
+    assert.match(commands,/docker run .* -p 127\.0\.0\.1:/);
+    assert.match(commands,/docker stop gitguide-/);
+  }
+  const whisper=fromShelf('openai/whisper');
+  assert.match(exercise(whisper,'win').steps.at(-1).command,/Scripts\\whisper\.exe test.wav/);
+  assert.match(exercise(whisper).steps.at(-1).command,/bin\/whisper test.wav/);
+});
+test('show missing manifests, avoid borrowing dependencies from a snapshot in a live tree',()=>{
+  const d=analysis({},{repo:'localsend/localsend',files:['README.md','pubspec.yaml']});
+  assert.deepEqual(d.missing,['pubspec.yaml']);
+  assert(!d.stack.some(s=>s.name==='Rust'||s.name==='Flutter'));
+  assert(!JSON.stringify(exercise(d)).includes('flutter run'));
+});
+test('a blocked public API gives a dated report for a known alias and rejects unknown URLs',async t=>{
+  const original=global.fetch;
+  t.after(()=>global.fetch=original);
+  let requests=0;
+  global.fetch=async()=>{requests++;return new Response('{}',{status:403})};
+  const signal=new AbortController().signal;
+  for(const repo of ['localsend/localsend','vuejs/core','zhayujie/ChatGPT-on-WeChat']){
+    const d=await GG.getRepo(repo,signal);
+    assert.match(d.fallback,/限制/);
+    assert(d.snapshot||d.sample);
+    assert(!GG.snapshot(repo).fallback);
+  }
+  assert.equal(requests,3);
+  global.fetch=async()=>new Response('{}',{status:404});
+  await assert.rejects(GG.getRepo('nobody/example',signal),/找不到/);
+  const controller=new AbortController();
+  global.fetch=async()=>{controller.abort();throw controller.signal.reason};
+  await assert.rejects(GG.getRepo('localsend/localsend',controller.signal),{name:'AbortError'});
+});
+test('explain a real application template and common everyday tasks without treating every "to do" as a task list',()=>{
+  const descriptions=[
+    ['Full-stack web application template with FastAPI, React, SQLModel, PostgreSQL, Vite, Tailwind CSS and Docker Compose.','前后端模板'],
+    ['A curated list of AI agents','按主题查找'],
+    ['A free photo editor','编辑照片'],
+    ['Use local machine translation to translate a document','翻译'],
+    ['Generate subtitles from an audio file','字幕'],
+    ['An easy way to do video editing','剪辑'],
+    ['Image compression for the web','图片文件']
+  ];
+  for(const [description,want] of descriptions){
+    const {insight}=analysis({},{description});
+    assert(insight.solution.includes(want),description+' '+insight.solution);
+    assert(scenes[insight.art]);
+    assert(insight.quote.includes(insight.keyword));
+  }
+});
+test('limited GitHub API can still recover compose.yml and README purpose without a repository tree',async t=>{
+  const original=global.fetch;
+  t.after(()=>global.fetch=original);
+  const files={
+    'README.md':'# Full Stack FastAPI Template\n\n## Deployment\n\nDocker Compose',
+    'package.json':'{"private":true,"workspaces":["frontend"]}',
+    'pyproject.toml':'[tool.uv]',
+    'compose.yml':'services: {}'
+  };
+  global.fetch=async url=>{
+    if(url.startsWith('https://api.github.com/'))return new Response('{}',{status:403});
+    const path=url.split('/HEAD/')[1];
+    return Object.hasOwn(files,path)?new Response(files[path]):new Response('',{status:404});
+  };
+  const d=analyze(await GG.getRepo('demo/site',new AbortController().signal));
+  assert(d.partial&&d.warnings.some(t=>t.includes('限制')));
+  assert.equal(d.insight.source,'README 标题');
+  assert.equal(d.kind,'compose');
+  assert.equal(d.compose,'compose.yml');
+  assert(!Object.hasOwn(d.docs,'compose.yml'));
+  assert(exercise(d).steps.some(s=>s.command.includes('docker compose -f compose.yml up -d')));
+  delete files['README.md'];
+  delete files['pyproject.toml'];
+  const missingReadme=await GG.getRepo('demo/site',new AbortController().signal);
+  assert.equal(missingReadme.readme,'');
+  assert.equal(analyze(missingReadme).compose,'compose.yml');
+  const result=analysis({},{repo:'fastapi/full-stack-fastapi-template'});
+  assert.equal(result.insight.quote,'full-stack-fastapi-template');
+});

@@ -1,0 +1,109 @@
+name: GitGuide daily update
+
+on:
+  push:
+    branches: [main]
+  schedule:
+    # Beijing 07:17 and 12:43. The second run retries a missed edition.
+    - cron: '17 23 * * *'
+    - cron: '43 4 * * *'
+  workflow_dispatch:
+    inputs:
+      force:
+        description: '重新采集并替换当天这期'
+        type: boolean
+        default: false
+
+concurrency:
+  group: gitguide-pages
+  cancel-in-progress: false
+
+permissions: {}
+
+jobs:
+  build:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    permissions:
+      contents: write
+    outputs:
+      daily_sha: ${{ steps.check.outputs.daily_sha }}
+      stamp_sha: ${{ steps.check.outputs.stamp_sha }}
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          ref: main
+      - name: 从公开仓库读取最新资料
+        env:
+          GH_TOKEN: ${{ github.token }}
+          FORCE_EDITION: ${{ inputs.force }}
+        run: |
+          if [[ "$FORCE_EDITION" == "true" ]]; then
+            python3 -B tools/daily.py --force
+          else
+            python3 -B tools/daily.py
+          fi
+      - name: 校验日期、目录、解析和失败回退
+        id: check
+        run: |
+          python3 -B tests/daily_test.py
+          node --test tests/analysis.test.cjs tests/editions.test.cjs
+          python3 -B tools/build.py
+          python3 -B tools/pages.py
+          echo "daily_sha=$(sha256sum .pages/js/daily.js | cut -d ' ' -f 1)" >> "$GITHUB_OUTPUT"
+          echo "stamp_sha=$(sha256sum .pages/edition.json | cut -d ' ' -f 1)" >> "$GITHUB_OUTPUT"
+      - name: 保留验证通过的日报和历史记录
+        run: |
+          git add -- site/js/daily.js
+          if ! git diff --cached --quiet; then
+            git config user.name 'github-actions[bot]'
+            git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+            git commit -m "Refresh GitGuide daily edition"
+            git push origin HEAD:main
+          fi
+      - name: 上传静态网站
+        uses: actions/upload-pages-artifact@7b1f4a764d45c48632c6b24a0339c27f5614fb0b # v4
+        with:
+          path: ./.pages
+
+  deploy:
+    needs: build
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.deploy.outputs.page_url }}
+    steps:
+      - name: 发布 GitGuide
+        id: deploy
+        uses: actions/deploy-pages@d6db90164ac5ed86f2b6aed7e0febac5b3c0c03e # v4
+      - name: 核对公开首页和本次日报
+        env:
+          PAGE_URL: ${{ steps.deploy.outputs.page_url }}
+          DAILY_SHA: ${{ needs.build.outputs.daily_sha }}
+          STAMP_SHA: ${{ needs.build.outputs.stamp_sha }}
+        run: |
+          set -euo pipefail
+          base="${PAGE_URL%/}/"
+          version="${DAILY_SHA:0:12}"
+          fetch_page() {
+            curl --proto '=https' --proto-redir '=https' --fail --silent --show-error \
+              --location --max-time 12 --output "$2" "${base}$1"
+          }
+          for attempt in 1 2 3 4 5; do
+            if fetch_page "?check=${GITHUB_RUN_ID}-${attempt}" index.html &&
+               grep -Fq "js/daily.js?v=${version}" index.html &&
+               fetch_page "edition.json?v=${version}" edition.json &&
+               fetch_page "js/daily.js?v=${version}" daily.js &&
+               printf '%s  %s\n' "$DAILY_SHA" daily.js "$STAMP_SHA" edition.json | sha256sum -c - > /dev/null; then
+              echo '公开首页、更新日期与日报内容已核对。' >> "$GITHUB_STEP_SUMMARY"
+              exit 0
+            fi
+            sleep 15
+          done
+          echo '::error::已执行部署，公开页面校验未通过。请检查 Pages、缓存和域名设置。'
+          exit 1

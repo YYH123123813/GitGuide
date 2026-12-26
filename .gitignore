@@ -1,0 +1,7 @@
+tools/.cache/
+.DS_Store
+__pycache__/
+.pages/
+GitGuide.html
+GitGuide-site.zip
+GitGuide-auto.zip
