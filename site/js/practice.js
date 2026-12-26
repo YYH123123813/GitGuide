@@ -62,21 +62,37 @@ function deviceDefault(os){
  if(/iPhone|iPad|iPod/.test(ua)||(/Mac/.test(ua)&&navigator.maxTouchPoints>1))return 'ios';
  return /Android/.test(ua)?'android':os;
 }
+function nextChallenge(box){
+ const more=document.createElement('div');
+ more.className='lab-follow';
+ more.innerHTML=`<h3>读懂介绍了。要找正式版，接着点哪里？</h3>
+  <div class="mock-readme"><b>README.md</b><strong>LocalSend</strong><span>在同一个 Wi-Fi 下发送文件。</span>
+  <button type="button" data-open="zip">${icon('folder',16)}Code → Download ZIP</button>
+  <button type="button" data-open="release">${icon('download',16)}Releases <small>Latest</small></button></div>
+  <div class="release-answer" role="status"></div>`;
+ box.append(more);
+ const out=more.querySelector('.release-answer');
+ more.onclick=e=>{
+   const choice=e.target.closest('[data-open]');
+   if(!choice)return;
+   const correct=choice.dataset.open==='release';
+   more.querySelectorAll('button').forEach(b=>b.setAttribute('aria-pressed',String(b===choice)));
+   out.innerHTML=correct?
+     '✓ Releases 是发布页。下一步看 Assets（附件），按设备找成品。<a class="btn primary" href="#learn/download">去选我的安装包 '+icon('arrow',16)+'</a>':
+     'Download ZIP 会下载源代码。要找作者打包好的程序，试试标着 Latest（最新正式版）的入口。';
+   out.scrollIntoView({block:'nearest'});
+ };
+ more.scrollIntoView({block:'nearest'});
+}
 function mount(article,id,ui,platform){
  const {h}=ui;
  const box=document.createElement('div');
  box.className='course-lab';
- const first=['link','download'].includes(id);
+ const first=['link','download','run'].includes(id);
  const anchor=article.querySelector(first?'.course-terms':'.course-help');
  anchor.after(box);
  const flag='<div class="lab-title">'+pixelIcon('book',17)+'动手试试 <small>站内模拟</small></div>';
- if(id==='run'){
-   box.innerHTML=flag+'<h3>改改这个网页标题</h3><label>在标签中间输入文字，看看下方的显示效果。</label><div class="lab-editor">&lt;h1&gt;<input aria-label="网页标题练习" maxlength="36" value="你好，GitHub！">&lt;/h1&gt;</div><div class="lab-result" aria-live="polite"></div>';
-   const input=box.querySelector('input'),preview=box.querySelector('.lab-result');
-   input.oninput=()=>preview.textContent=input.value||'（标题为空）';
-   input.oninput();
-   return;
- }
+ if(id==='run')return GG.workshop(box,ui);
  let data=exercises[id];
  if(id==='terminal'){
    const win=platform==='win';
@@ -107,6 +123,9 @@ function mount(article,id,ui,platform){
      target.dataset.mark=right?'right':'retry';
      feedback.dataset.mark=target.dataset.mark;
      feedback.textContent=(right?'✓ ':'再试一次 · ')+explain;
+     box.querySelector('.lab-follow')?.remove();
+     if(right&&id==='link')nextChallenge(box);
+     else feedback.scrollIntoView({block:'nearest'});
    };
  }
  if(id==='download'){

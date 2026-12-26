@@ -10,7 +10,7 @@ SITE=JS.parent
 DATA={'js/catalog.js','js/snapshots.js','js/evidence.js','js/daily.js'}
 SCRIPT=r'<script src="(js/[a-z-]+\.js)" defer></script>'
 ASSET=r'assets/[a-z0-9-]+\.(?:svg|png)'
-COURSE_SCRIPTS=('js/icons.js','js/analyze.js','js/course.js','js/practice.js','js/lessons.js','js/app.js')
+COURSE_SCRIPTS=('js/icons.js','js/analyze.js','js/course.js','js/workshop.js','js/practice.js','js/lessons.js','js/app.js')
 
 
 def read_file(path):

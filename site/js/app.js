@@ -41,6 +41,16 @@ function addressHelp(){
 function help(){
   popup('在哪里找到仓库链接？',addressHelp()+`<div class="row end"><button class="btn" data-action="go-learn">从零学 GitHub</button><button class="btn primary" data-action="fill">填入示例链接 ${icon('arrow',17)}</button></div>`);
 }
+function repoError(message){
+  const box=$('#feedback');
+  const value=$('#repo').value.trim();
+  const phrase=value&&!/[:/@\\?#]/.test(value);
+  const matches=phrase?GG.findProjects(GG.shelf,value).slice(0,3):[];
+  const suggested=matches.map(p=>`<a class="btn" href="#${h(GG.snapshotRoute(p.repo))}">看 ${h(p.name)} 的解析 ${icon('go',14)}</a>`).join('');
+  const tip=!value?'还没有链接？先试试下方的传照片示例。':matches.length?'你可能想找这些工具，点一下可以直接看中文解析。':phrase?'这里只读 GitHub 项目网址。只知道名字或想做什么，可以去「发现项目」搜索。':message;
+  box.innerHTML=`<div>${h(tip)}</div><div class="recover">${suggested||'<a href="#snapshot/localsend/localsend" class="btn">试试传照片示例</a>'}${phrase?'<a href="#discover" class="btn">去发现项目</a>':''}</div>`;
+  $('#repo').setAttribute('aria-invalid','true');$('#repo').focus();
+}
 function stars(n){return n==null?'':`<span class="stars" title="${Number(n).toLocaleString()} 人收藏">${icon('star',17)}${Number(n)>=1000?(n/1000).toFixed(1)+'k':Number(n)}</span>`}
 function cards(){
   return examples.slice(state.batch*3,state.batch*3+3).map(({key,title,summary,category,sample:s})=>`
@@ -57,14 +67,16 @@ function home(){
     ${[1,2,3,4].map(i=>`<img class="cloud c${i}" src="assets/cloud.png" alt="">`).join('')}
     <img src="assets/land.png" alt="" class="land" width="512" height="90">
     <h1>一键看懂 <em>GitHub</em> 项目${['a','b','c','d'].map(c=>`<i class="spark ${c}"></i>`).join('')}</h1>
-    <p class="intro">粘贴一个仓库链接，轻松掌握技术栈、部署步骤和学习路线</p>
+    <p class="intro">粘贴公开项目的网址，先看用途，再跟着步骤试一遍。</p>
     <form class="analyze" id="analyze" autocomplete="off">
       ${icon('github',29)}
       <input name="repo" id="repo" inputmode="url" aria-label="GitHub 仓库链接" autocapitalize="none" spellcheck="false" aria-describedby="feedback" maxlength="2048" value="${h(state.draft)}" placeholder="${matchMedia('(max-width: 840px)').matches?'粘贴 GitHub 仓库链接':'粘贴 GitHub 仓库链接，如 https://github.com/vuejs/core'}">
       <button type="submit" class="btn primary">开始解析 ${icon('arrow',22)}</button>
     </form>
     <div role="alert" class="feedback" id="feedback"></div>
-    <button class="link-help" data-action="help">${icon('help',16)}在哪里找到仓库链接？</button>
+    <div class="analysis-help"><button data-action="help">${icon('help',16)}在哪里找链接？</button>
+      <a href="#snapshot/localsend/localsend">${icon('file',16)}传照片示例</a>
+      <a href="#learn/issue">${icon('info',16)}报错看不懂</a></div>
   </section>
   <section class="popular wrap">
     <div class="heading"><h2><img class="pixel" src="assets/fire.png" width="23" height="27" alt="">热门项目</h2><button data-action="batch">${icon('refresh',17)}换一批</button></div>
@@ -73,11 +85,11 @@ function home(){
   $('#analyze').onsubmit=e=>{
     e.preventDefault();
     try{
-      const id=parseRepo($('#repo').value);
+      const id=GG.pastedRepo($('#repo').value);
       state.draft='https://github.com/'+id;
       navigate('repo/'+id);
     }catch(err){
-      $('#feedback').textContent=err.message;$('#repo').setAttribute('aria-invalid','true');$('#repo').focus();
+      repoError(err.message);
     }
   };
   $('#repo').oninput=()=>{$('#feedback').textContent='';$('#repo').removeAttribute('aria-invalid')};
@@ -162,9 +174,12 @@ async function live(input,tab,force=false){
     showResult(cached.data,tab);return;
   }
   const controller=state.controller=new AbortController();
+  const saved=GG.snapshotRoute(repo);
+  state.draft='https://github.com/'+repo;
   document.title='正在解析 · GitGuide';
   main.innerHTML=`<div class="wrap inner empty loading"><img src="assets/guide.png" class="pixel" width="66" height="66" alt=""><h2>正在解析 ${h(repo)}</h2>
-   <p role="status" id="loading"></p><progress></progress><a class="btn" href="#${h(state.fromNote||'home')}">取消解析</a></div>`;
+   <p role="status" id="loading"></p><progress></progress><div class="row"><a class="btn" href="#${h(state.fromNote||'home')}">取消解析</a>
+   ${saved?`<a class="btn primary" href="#${h(saved)}">先看已保存的解析</a>`:''}</div></div>`;
   try{
     const raw=await getRepo(repo,controller.signal,s=>{if(!controller.signal.aborted)$('#loading').textContent=s});
     if(controller.signal.aborted)return;
@@ -179,7 +194,7 @@ async function live(input,tab,force=false){
     if(controller.signal.aborted)return;
     const sample=example(repo),entry=GG.feature(repo);
     main.innerHTML=`<div class="wrap inner empty loading">${icon('info',42)}<h2>暂时无法解析 ${h(repo)}</h2><p>${h(err.message?.match(/[\u4e00-\u9fff]/)?err.message:'读取失败，请检查网络和地址后重试。')}</p>
-      <div class="row"><a href="#${h(state.fromNote||'home')}" class="btn">${state.fromNote?'返回笔记':'修改链接'}</a><button class="btn" data-action="retry">${icon('refresh',17)}重试</button>${entry&&!sample?`<a class="btn primary" href="#note/${h(entry.repo)}">查看离线介绍</a>`:`<a class="btn primary" href="#demo/${sample?.key||'vue'}">${sample?'查看该项目的离线示例':'体验 Vue.js 示例'}</a>`}</div></div>`;
+      <div class="row"><a href="#${h(state.fromNote||'home')}" class="btn">${state.fromNote?'返回笔记':'修改链接'}</a><button class="btn" data-action="retry">${icon('refresh',17)}重试</button>${entry&&!sample?`<a class="btn primary" href="#note/${h(entry.repo)}">查看离线介绍</a>`:`<a class="btn primary" href="#demo/${sample?.key||'vue'}">${sample?'查看该项目的离线示例':'体验 Vue.js 示例'}</a>`}</div><a class="text-link" href="#learn/issue">查查是哪一步出了问题 ${icon('go',16)}</a></div>`;
   }
 }
 function route(){
@@ -219,7 +234,7 @@ function route(){
     try{repo=parseRepo(id+'/'+rest)}catch{home();return}
     live(repo,tab);
   }else if(page==='learn'){
-    if(GG.course&&GG.learn&&GG.practice)GG.learn(id,ui);
+    if(GG.course&&GG.learn&&GG.practice&&(id!=='run'||GG.workshop))GG.learn(id,ui);
     else main.innerHTML='<div class="wrap empty"><h2>课程没有加载完整</h2><p>请检查网络后刷新页面，或在系统浏览器中打开。</p><button class="btn" data-action="reload">重新加载</button></div>';
   }
   else if(page==='words')GG.words(ui);
@@ -287,6 +302,7 @@ document.addEventListener('click',e=>{
 });
 document.addEventListener('change',e=>{
  const el=e.target;
+ if(el.matches('[data-trial] input')){GG.updateTrial(el,ui);return}
  if(!el.matches('[data-task]'))return;
  const checks=read('checks',{});checks[el.dataset.task]=el.checked;write('checks',checks);
  if(el.closest('.lesson-status')){GG.updateCourseProgress(ui,el.checked);return}

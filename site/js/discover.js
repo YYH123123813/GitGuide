@@ -8,22 +8,11 @@ const batch=12;
 const issues=window.editions?.issues||[];
 const fresh=issues[0];
 const dailyId=8;
+const modes={9:'打开即用',10:'装好就用'};
+const inGroup=(item,g)=>!g||(modes[g]?item.mode===modes[g]:item.group===groups[g]);
+const modeLabel={'打开即用':'网页直接用','装好就用':'有安装包','需要配置':'需要配置','自建服务':'需自己搭建','需要账号':'需要账号','在线练习':'在线练习'};
 const beijingDay=()=>new Date(Date.now()+8*3600*1000).toISOString().slice(0,10);
-const clean=s=>s.toLowerCase().replace(/[\s，、。？！,.!？?+_-]/g,'');
-const isLink=s=>/^(?:[a-z]+:\/\/|git@|(?:www\.)?github\.|\S+\/\S*)/i.test(s);
-function matches(item,query){
-  const haystack=[item.name,item.repo,item.group,item.tags,item.mode,item.headline,item.problem,item.solution,item.flow,item.language,item.people,item.original,item.topics?.join(' ')].map(t=>clean(t||''));
-  return query.trim().toLowerCase().split(/\s+/).every(word=>{
-    const token=clean(word);
-    if(haystack.some(t=>t.includes(token)))return true;
-    if(!/[\u4e00-\u9fff]/.test(token))return false;
-    // Match natural word order as well as the compact tags, e.g. 手机和电脑互传文件.
-    const short=token.replace(/我想|如何|怎么|可以|一个|用|在|和|给|把|的|与|到|上|了|来|成|让|要/g,'');
-    if(short.length<3)return false;
-    const fields=haystack.slice(2,9).join('');
-    return [...short].every(ch=>fields.includes(ch));
-  });
-}
+const isLink=s=>/^(?:[a-z]+:\/\/|git@|(?:www\.)?github\.|[\w-]+\.github\.io|[\w-]+\/\S*)|https?:\/\/(?:www\.)?github\.com\//i.test(s);
 function toNote(raw){
   const pinned=feature(raw.repo);
   if(pinned)return pinned;
@@ -113,6 +102,14 @@ function createDiscovery(ui){
     if(libraryMode())draw();
   }
   function card(item){
+    const single=view.query&&!view.online&&items.length===1&&item.curated;
+    const foot=`<div class="tile-foot"><span class="tile-id">${icon('github',16)}<b title="${h(item.repo)}">${h(item.name)}</b></span>${starCount(item)}${saveControl(item)}</div>`;
+    if(single)return `<article class="tile single-match">
+      <a class="cover-link" href="#${h(storyPath(item))}" data-story="${h(item.repo)}">
+       ${cover(item,'tile-cover')}
+       <div class="match-title"><small>${h(modeLabel[item.mode]||item.mode)} · ${h(item.group)}</small><h2>${h(item.headline)}</h2></div>
+       <p>${h(item.solution)}</p><span class="match-cta">跟着做 3 步 ${icon('arrow',17)}</span>
+      </a>${foot}</article>`;
     let badge='';
     if(item.rank)badge='第 '+item.rank+' 名';
     else if(item.origin)badge=item.origin==='active'?'近期活跃':'新仓库';
@@ -121,9 +118,10 @@ function createDiscovery(ui){
       <a class="cover-link" href="#${h(storyPath(item))}" data-story="${h(item.repo)}">
        ${cover(item,'tile-cover')}
        ${badge?`<span class="source-badge">${h(badge)}</span>`:''}
+       ${!badge&&item.curated?`<span class="access-badge" data-mode="${h(item.mode)}">${h(modeLabel[item.mode]||item.mode)}</span>`:''}
        <h2>${h(item.headline)}</h2>
       </a>
-      <div class="tile-foot"><span class="tile-id">${icon('github',16)}<b title="${h(item.repo)}">${h(item.name)}</b></span>${starCount(item)}${saveControl(item)}</div>
+      ${foot}
     </article>`;
   }
   function header(){
@@ -135,17 +133,23 @@ function createDiscovery(ui){
       ${mine?'<p>保存在当前浏览器，不会更改 GitHub 上的 Star。</p>':''}
       <form class="lookup" id="lookup" autocomplete="off">
         ${icon('search',22)}
-        <input type="text" id="query" aria-label="${mine?'搜索收藏':'搜索项目或粘贴 GitHub 链接'}" placeholder="${mine?'搜索已收藏的项目':'搜想做的事，或粘贴 GitHub 链接'}" autocapitalize="off" spellcheck="false" maxlength="2048" enterkeyhint="search" value="${h(view.query)}">
+        <input type="text" id="query" aria-label="${mine?'搜索收藏':'搜索项目或粘贴 GitHub 链接'}" placeholder="${mine?'搜索已收藏的项目':'搜「手机传照片」或粘贴 GitHub 链接'}" autocapitalize="off" spellcheck="false" maxlength="2048" enterkeyhint="search" value="${h(view.query)}">
         <button type="button" id="erase" aria-label="清空搜索" ${view.query?'':'hidden'}>${icon('close',18)}</button>
         <button type="submit" class="btn primary">搜索 ${icon('arrow',18)}</button>
       </form>
     </section>
     <div role="alert" id="feed-alert"></div>
+    ${mine?'':`<div class="first-choices" role="group" aria-label="第一次来，想做什么？">
+      <a href="#learn" class="learn-entry">${pixelIcon('book',26)}<span>新手入门<small>3 分钟认识 GitHub</small></span>${icon('go',17)}</a>
+      <button data-group="9">${pixelIcon('browser',26)}<span>免安装工具<small>用浏览器打开就能试</small></span>${icon('go',17)}</button>
+      <button data-group="10">${pixelIcon('box',26)}<span>下载软件<small>有现成应用，不用写代码</small></span>${icon('go',17)}</button>
+    </div>`}
     <div class="filter-bar">
       <div class="filter-rail" role="group" aria-label="项目分类">${groups.map((g,i)=>mine&&i===7?'':`<button data-group="${i}" aria-pressed="false">${!i&&!mine?'<img class="pixel" src="assets/fire.png" alt="" width="15" height="18">':i===7?pixelIcon('star',15):''}${mine&&!i?'全部':g}</button>${i===0?daily:''}`).join('')}</div>
       ${mine?'<a class="more-link" href="#discover">去发现 '+icon('arrow',16)+'</a>':'<button class="mix" data-feed="mix">'+icon('refresh',16)+'换一换</button>'}
     </div>
     <div class="query-info" aria-live="polite"></div>
+    <div class="search-help"></div>
     <div id="tiles"></div>
     <div class="feed-end"></div></div>`;
   }
@@ -186,25 +190,29 @@ function createDiscovery(ui){
     const {query,online,order,group}=view;
     const mine=libraryMode();
     const source=mine?[...saved.values()].reverse():query?[...order,...news]:order;
-    items=online?online.items:source.filter(it=>(!group||groups[group]===it.group)&&matches(it,query));
+    items=online?online.items:GG.findProjects(source.filter(it=>inGroup(it,group)),query);
     if(group===dailyId)items=view.updates?[...shelf].sort((a,b)=>(b.updated||'').localeCompare(a.updated||'')):view.issue.notes;
     document.querySelectorAll('[data-group]').forEach(el=>el.setAttribute('aria-pressed',String(+el.dataset.group===group&&!(online&&query))));
     if($('.mix'))$('.mix').hidden=!!online||!!query||group===dailyId;
+    if($('.first-choices'))$('.first-choices').hidden=!!query||!!online||group===dailyId;
     let info='';
     if(online){
       info=`<span>${query?'在 GitHub 搜索「'+h(query)+'」':'近 90 天新建 · 按 GitHub 星数排序'} · 联网读取</span><button data-feed="local">返回精选 ${icon('back',15)}</button>`;
     }else if(query){
       info=`<span>找到 ${items.length} 个${mine?'收藏':'项目'}</span>${mine?'':'<button data-feed="web">'+icon('github',16)+'去 GitHub 搜索</button>'}`;
     }else if(group===dailyId)info=dailyInfo();
+    else if(modes[group])info=`<span>${group===9?'免安装，点项目看使用入口':'有现成应用，先核对设备'} · ${items.length} 个</span><button data-group="0">看全部 ${icon('back',15)}</button>`;
     else if(!mine&&group)info=`<span>${groups[group]} · ${items.length} 个项目</span>`;
     else if(!mine){
       if(fresh){
         const date=fresh.date===beijingDay()?fresh.date.slice(5).replace('-','月')+'日':fresh.date+' · 最近一期';
         info=`<button class="daily-entry" data-group="8">${pixelIcon('star',16)}<span>${h(date)} · <span class="daily-subject">GitHub </span><span class="daily-rank">星数榜前 ${chart.notes.length} 名</span></span>${icon('arrow',15)}</button>`;
       }else info='<span>热榜加载失败，<button data-action="reload">重新加载</button></span>';
-      info+='<a href="#learn" class="learn-entry">'+pixelIcon('book',16)+'<span>新手入门</span>'+icon('go',14)+'</a>';
+      info='<strong class="pick-count">精选 '+shelf.length+' 个</strong>'+info;
     }
     $('.query-info').innerHTML=info;
+    const lesson=!online&&!mine&&query&&GG.findLesson(query);
+    $('.search-help').innerHTML=lesson?'<a class="hint-lesson" href="#learn/'+lesson.id+'">'+pixelIcon('book',20)+'<span>入门课 · '+lesson.title+'</span>'+icon('go',16)+'</a>':'';
     if($('#issue-day'))$('#issue-day').onchange=e=>ui.navigate('daily/'+e.target.value);
     $('#tiles').innerHTML='';
     appendTiles();
@@ -226,10 +234,12 @@ function createDiscovery(ui){
     else if(!items.length){
       const empty=libraryMode()&&!saved.size;
       footer=`<div class="empty"><img class="pixel" src="assets/guide.png" width="55" height="55" alt=""><h2>${empty?'还没有收藏的项目':'没有找到匹配的项目'}</h2>
-        <p>${empty?'点卡片上的爱心，就能在这里找到它。':libraryMode()?'试着清空条件，看看所有收藏。':'试试「手机传文件」「PDF 合并」或「录音转文字」。'}</p>
+        <p>${empty?'点卡片上的爱心，就能在这里找到它。':libraryMode()?'试着清空条件，看看所有收藏。':'换个短一些的说法，或直接点下面的例子。'}</p>
+        ${libraryMode()?'':'<div class="try-queries">'+['手机传照片','PDF 合并','录音转文字','画流程图','剪视频','免费录屏'].map(q=>'<button data-feed="example">'+q+'</button>').join('')+'</div>'}
         ${empty?'<a href="#discover" class="btn primary">去发现项目</a>':'<button class="btn" data-group="0">清空筛选</button>'}</div>`;
     }else if(more||online?.more)footer='<button class="btn" data-feed="more">加载更多 '+icon('down',16)+'</button>';
     else if(view.group===dailyId&&!view.updates)footer=`<span>这一期的 ${items.length} 个项目都看完了，明天再来吧</span><button class="btn" data-feed="top">回到顶部</button>`;
+    else if(view.query&&!online&&items.length===1)footer='<button data-group="0" class="text-link">'+icon('back',16)+(libraryMode()?'看全部收藏':'返回全部精选')+'</button>';
     else footer=`<span>已看到最后一篇</span><button class="btn" data-feed="top">回到顶部</button>${!libraryMode()&&!online&&!view.query?'<button class="btn" data-group="7">继续看 GitHub 新星 '+icon('arrow',16)+'</button>':''}`;
     end.innerHTML=footer;
     observer?.disconnect();
@@ -278,8 +288,15 @@ function createDiscovery(ui){
     const input=$('#query'),q=input.value.trim();
     $('#feed-alert').textContent='';
     if(isLink(q)){
-      try{ui.navigate('repo/'+parseRepo(q))}
-      catch(e){$('#feed-alert').textContent=e.message;input.focus()}
+      try{
+        const repo=GG.pastedRepo(q);
+        input.value='https://github.com/'+repo;
+        ui.navigate('repo/'+repo);
+      }
+      catch(e){
+        $('#feed-alert').innerHTML=h(e.message)+' <a class="text-link" href="#learn/link">跟着找一次 '+icon('go',14)+'</a>';
+        input.focus();
+      }
       return;
     }
     reset();view.query=q;view.group=0;draw();
@@ -287,6 +304,7 @@ function createDiscovery(ui){
   }
   function selectGroup(group){
     $('#query').value='';adjustInput();
+    if(modes[group]&&view.group===group)group=0;
     if(group===dailyId){
       if(view.updates){view.updates=false;view.take=batch;draw()}
       ui.navigate('daily');return;
@@ -312,7 +330,7 @@ function createDiscovery(ui){
       const j=Math.floor(Math.random()*(i+1));
       [list[i],list[j]]=[list[j],list[i]];
     }
-    const relevant=list.filter(item=>!view.group||item.group===groups[view.group]);
+    const relevant=list.filter(item=>inGroup(item,view.group));
     if(relevant[0]===previous&&relevant.length>1)list.unshift(...list.splice(list.indexOf(relevant[1]),1));
     view.take=batch;draw();
   }
@@ -323,6 +341,7 @@ function createDiscovery(ui){
     const github='https://github.com/'+item.repo;
     const analysis=GG.snapshotRoute(item.repo)||'repo/'+item.repo;
     const description=item.unknown?item.name:item.headline;
+    const walk=GG.firstUse(item,ui);
     reader.innerHTML=`
       <div class="reader-top between">
        <button class="icon-btn" data-feed="exit" aria-label="关闭笔记">${icon('close',22)}</button>
@@ -345,18 +364,19 @@ function createDiscovery(ui){
         </div>
         <article class="note-body">
           <h2 id="note-title">${h(description)}</h2>
-          ${!item.curated&&item.original?`<blockquote>${h(item.original)}</blockquote>`:''}
+          ${walk}
+          ${!item.curated&&item.original?`<details class="note-original"><summary>查看作者原文</summary><blockquote>${h(item.original)}</blockquote></details>`:''}
           <h3>解决什么问题？</h3><p>${h(item.problem)}</p>
           ${!item.unknown&&!item.brief?`<p>${item.curated?'':'根据'+h(item.source)+'推测，它可能帮你'}${h(item.solution)}${item.curated?'':'。'}</p>`:''}
           ${item.people?`<h3>适合谁？</h3><p>${h(item.people)}</p>`:''}
-          <h3>第一次怎么试？</h3><p>${h(item.trial)}</p>
+          ${walk?'':`<h3>第一次怎么试？</h3><p>${h(item.trial)}</p>`}
           <div class="note-limit">${icon('info',16)}<span>${h(item.limit)}</span></div>
         </article>
       </div>
       <div class="reader-bottom">
         ${saveControl(item,true)}<span id="reader-status" role="status"></span>
-        ${ui.openLink(item.url,item.cta,'btn')}
-        <a class="btn primary" href="#${h(analysis)}" data-deep>完整解析 ${icon('arrow',17)}</a>
+        ${ui.openLink(item.url,item.cta,walk?'btn primary':'btn')}
+        <a class="btn${walk?'':' primary'}" href="#${h(analysis)}" data-deep>完整解析 ${icon('arrow',17)}</a>
       </div>`;
     if(!reader.open)reader.showModal();
     $('.reader-scroll').scrollTop=0;
@@ -468,6 +488,7 @@ function createDiscovery(ui){
     }
     if(el.dataset.group!==undefined){selectGroup(Number(el.dataset.group));return}
     switch(el.dataset.feed){
+      case 'example':$('#query').value=el.textContent;adjustInput();search();break;
       case 'switch-list':ui.navigate(view.issue.chart?'daily/new':'daily');break;
       case 'updates':view.updates=!view.updates;view.take=batch;draw();break;
       case 'web':web(view.query);break;

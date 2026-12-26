@@ -1,6 +1,7 @@
 """Walk every beginner lesson at phone and desktop widths, without external requests."""
 from pathlib import Path
 import re
+import tempfile
 from urllib.parse import urlsplit
 from playwright.sync_api import sync_playwright,expect
 
@@ -48,10 +49,53 @@ def check(page,file,width):
             page.keyboard.press('Escape')
         l('.course-help summary').click()
         expect(l('.course-help p')).to_be_visible()
+        if slug=='issue':
+            for btn in l('.symptoms button').all():
+                btn.click()
+                expect(l('.resolution a')).to_be_visible()
+                fits()
+            l('#symptom').fill('404 abc-private-sample <a>Test</a>')
+            l('#symptom').press('Enter')
+            expect(l('.resolution')).to_contain_text('找不到项目')
+            assert 'abc-private-sample' not in l('.resolution').inner_text()
+            assert not page.evaluate("JSON.stringify(localStorage).includes('abc-private-sample')")
+            l('#symptom').fill('无法判断的例子')
+            l('#symptom').press('Enter')
+            expect(l('.resolution')).to_contain_text('暂时没认出')
+            l('.symptoms button').first.click()
+            if width in (320,390,1366):page.screenshot(path=shots/f'course-issue-{width}.png')
         if slug=='run':
             l('.lab-editor input').fill('<img src=x>你好')
             expect(l('.lab-result')).to_have_text('<img src=x>你好')
             expect(l('.lab-result img')).to_have_count(0)
+            l('.maker-caption').fill('这是一段 <b>文字</b> & 练习')
+            l('[data-tone="2"]').click()
+            l('.maker-code summary').click()
+            fits()
+            with page.expect_download() as download:
+                l('[data-make=save]').click()
+            item=download.value
+            assert item.suggested_filename=='index.html'
+            with tempfile.TemporaryDirectory() as temp:
+                out=Path(temp)/'index.html'
+                item.save_as(out)
+                assert out.read_text(encoding='utf-8')==l('.maker-code code').text_content()
+                sample=page.context.browser.new_page(viewport=page.viewport_size)
+                sample.context.set_offline(True)
+                sample.route(re.compile('^https?://'),block)
+                sample.goto(out.as_uri())
+                expect(sample.locator('h1')).to_have_text('<img src=x>你好')
+                expect(sample.locator('p')).to_have_text('这是一段 <b>文字</b> & 练习')
+                expect(sample.locator('script,img,b')).to_have_count(0)
+                assert sample.locator('body').evaluate('b=>getComputedStyle(b).color')=='rgb(121, 46, 82)'
+                assert sample.evaluate('document.documentElement.scrollWidth<=innerWidth+1')
+                sample.close()
+            l('.maker-code summary').click()
+            l('[data-make=reset]').click()
+            l('.lab-editor input').fill('今天我做了第一个网页')
+            l('[data-tone="1"]').click()
+            l('.maker-preview').evaluate('el=>el.scrollIntoView({block:"center"})')
+            page.screenshot(path=shots/f'course-make-{width}.png')
         else:
             for device in (['win','arm','mac','intel','ios','android','linux'] if slug=='download' else ['default']):
                 if slug=='download':l('.choose-device').select_option(device)
@@ -70,6 +114,7 @@ def check(page,file,width):
                 expect(l('[data-os='+platform+']')).to_have_attribute('aria-pressed','true')
                 fits()
             expect(l('.lesson')).to_contain_text('PowerShell')
+            if slug=='run':expect(l('.lab-result')).to_have_text('今天我做了第一个网页')
         l('.lesson-status label').click()
         expect(l('.progress b')).to_have_text(f'{index+1} / 12')
         if index<11:l('.course-next .primary').click()
@@ -121,6 +166,15 @@ def check_shared(browser,width):
     copied(url)
     l('.lab-options button').nth(2).click()
     expect(l('.lab-feedback')).to_have_attribute('data-mark','right')
+    l('[data-open=zip]').click()
+    expect(l('.release-answer')).to_contain_text('源代码')
+    l('[data-open=release]').click()
+    expect(l('.release-answer')).to_contain_text('Assets')
+    l('.release-answer a').click()
+    lesson('download')
+    page.go_back()
+    lesson('link')
+    expect(l('.resume-lesson')).to_contain_text('继续第 3 课')
     l('.lesson-status label').click()
     l('.course-goals a').first.click()
     lesson('download')

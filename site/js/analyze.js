@@ -18,6 +18,22 @@ function example(name){
   return examples.find(e=>e.sample.repo.toLowerCase()===id || (e.key==='react' && ['facebook/react','react/react'].includes(id)));
 }
 const inputMessage = '请粘贴完整的公开仓库链接，例如 https://github.com/vuejs/core';
+// Extract exactly one clearly separated GitHub URL from a pasted share message.
+// Do not forward the message, tracking parameters, or credentials to repository APIs.
+function pastedRepo(value){
+  const input=String(value||'').trim();
+  if(input.length>2048)throw Error(inputMessage);
+  const links=input.match(/https?:\/\/[^\s，。！？、"'<>「」）】]+/ig)||[];
+  if(links.length>1)throw Error('这里有多个网址。请一次只粘贴一个 GitHub 项目链接。');
+  const found=links[0];
+  const single=found&&/(?:^|[\s:：<「【（])https?:\/\/(?:www\.)?github\.com\//i.test(input);
+  const link=(single?found:input).replace(/[，。！？、」）】]+$/g,'');
+  if(/^(?:https?:\/\/)?(?:www\.)?github\.com\/?(?:[?#].*)?$/i.test(link))throw Error('这是 GitHub 首页。请先点进一个项目，再复制带有「作者名/项目名」的网址。');
+  if(/^(?:https?:\/\/)?(?:www\.)?github\.com\/[\w-]+\/?(?:[?#].*)?$/i.test(link))throw Error('这是个人、组织或栏目页。到 Repositories（仓库）里点一个项目，再复制地址。');
+  if(/^(?:https?:\/\/)?[\w-]+\.github\.io(?:[/?#]|$)/i.test(link))throw Error('这是发布好的网页。请找网页上的 GitHub 或「源码」链接，再复制 github.com 开头的仓库地址。');
+  if(/^(?:https?:\/\/)?(?:www\.)?github\.com\/(?:search|topics|explore|collections)(?:[/?#]|$)/i.test(link))throw Error('这是一个项目列表。先点开其中的项目名，再复制新的网址。');
+  return parseRepo(link);
+}
 function parseRepo(text){
   let value=String(text || '').trim();
   if(!value || value.length>2048 || /\s|\\|[\u0000-\u001f]/.test(value))throw Error(inputMessage);
@@ -396,5 +412,5 @@ async function searchGitHub(query,page,signal){
   }
   return {items,more:page*18<Math.min(data.total_count,1000)&&data.items.length>0};
 }
-window.GG={examples,example,parseRepo,html,getRepo,analyze,explanations,searchGitHub};
+window.GG={examples,example,parseRepo,pastedRepo,html,getRepo,analyze,explanations,searchGitHub};
 })();

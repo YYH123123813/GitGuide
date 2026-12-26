@@ -1,8 +1,39 @@
 const {test}=require('node:test');
 const assert=require('node:assert/strict');
 global.window=global;
-for (const src of ['snapshots','analyze','catalog','evidence','pixels','shelf','insights','course','practice','lessons','starters','tutorial']) require('../site/js/'+src+'.js');
+for (const src of ['icons','snapshots','analyze','catalog','evidence','pixels','shelf','insights','finder','first-use','course','workshop','practice','lessons','starters','tutorial']) require('../site/js/'+src+'.js');
 const {parseRepo,analyze,instructions}=GG;
+test('the downloadable page is self-contained with escaped text on every palette',()=>{
+ for(const tone of [0,1,2]){
+   const html=GG.makeDocument({title:'你好 <img src=x>',sub:'<b>世界</b>',tone},GG.html);
+   assert.match(html,/<h1>你好 &lt;img src=x&gt;<\/h1>/);
+   assert.match(html,/<p>&lt;b&gt;世界&lt;\/b&gt;<\/p>/);
+   assert.doesNotMatch(html,/<script|<img|<iframe|<b>|undefined|<[^>]+\s(?:src|href)=/i);
+ }
+});
+test('a natural request ranks its tool ahead of incidental mentions, even after shuffling',()=>{
+ const goals=[
+  ['我想把手机里的照片传到电脑上','LocalSend'],['两台手机互传','LocalSend'],['传视频','LocalSend'],
+  ['免费录屏','OBS Studio'],['我想剪视频','Kdenlive'],['我想把视频里的声音转成字幕','Whisper'],
+  ['合并两个ＰＤＦ','Stirling PDF'],['PDF 合并','Stirling PDF'],['在线画图','Excalidraw'],
+  ['组织架构图','draw.io'],['零基础怎么学编程','freeCodeCamp'],['背单词','Anki'],
+  ['整理手机照片','Immich'],['离线聊天','Ollama'],['苹果手机','LocalSend']
+ ];
+ for(const [query,expected] of goals)assert.equal(GG.findProjects([...GG.shelf].reverse(),query)[0]?.name,expected,query);
+ assert.equal(GG.findLesson('github怎么下载软件').id,'download');
+ assert.equal(GG.findProjects(GG.shelf,'在线使用').length,7);
+ assert.equal(GG.findProjects(GG.shelf,'我只想下载软件').length,11);
+ assert.deepEqual(GG.findProjects(GG.shelf,'xxxxyyyyzzzz'),[]);
+});
+test('all featured notes and their reports have the same three-step tutorial',()=>{
+ const ui={h:GG.html,read:()=>({})};
+ for(const note of GG.shelf){
+   const guide=GG.firstUse(note,ui);
+   assert.equal((guide.match(/type="checkbox"/g)||[]).length,3,note.name);
+   assert.equal(guide,GG.firstUse(GG.analyze(GG.snapshot(note.repo)).insight,ui));
+   assert.equal(GG.firstUse({...note,curated:false},ui),'');
+ }
+});
 const analysis=(docs,extra={})=>analyze({repo:'user/demo',files:Object.keys(docs),docs,...extra});
 const guidance=(docs,platform='mac')=>instructions(analysis(docs),{read:()=>platform,openLink:()=>''}).steps.map(s=>s.command).join('\n');
 test('each beginner lesson has four complete steps, a glossary, troubleshooting and a goal on every OS',()=>{
@@ -34,6 +65,30 @@ test('recognize project, SSH, branch and file links',()=>{
 });
 test('reject non-repositories',()=>{
  for(const value of ['','https://github.com/name','https://other.example/a/b','https://github.com.evil.example/a/b','https://github.com/topics/ai','file:///a/b','https://user:pass@github.com/a/b'])assert.throws(()=>parseRepo(value));
+});
+test('shared links extract only the public owner/repository and correct common mistakes',()=>{
+ const parse=GG.pastedRepo;
+ assert.equal(parse('试试这个：https://github.com/localsend/localsend/releases/latest?from=video 。'),'localsend/localsend');
+ assert.equal(parse('github.com/vuejs/core。'),'vuejs/core');
+ assert.equal(parse('git@github.com:vuejs/core.git'),'vuejs/core');
+ assert.throws(()=>parse('https://github.com/'),/首页/);
+ assert.throws(()=>parse('https://github.com/vuejs'),/个人/);
+ assert.throws(()=>parse('someone.github.io/software/'),/发布好的网页/);
+ assert.throws(()=>parse('https://github.com/a/b https://github.com/x/y'),/多个网址/);
+ for(const s of ['https://example.org/a/b','https://github.com.example.org/a/b','试试 https://name:secret@github.com/foo/bar'])assert.throws(()=>parse(s));
+});
+test('common problems have local, actionable hints without accepting unknown diagnoses',()=>{
+ const samples=[
+  ['只有 Source code','安装包'],['证书 SSL 错误，下载失败','安全检查'],['404','找不到项目'],
+  ['HTTP 429','访问次数'],['ERR_CONNECTION_RESET','打不开'],['EADDRINUSE','端口'],
+  ['No such file or directory','目录'],['command not found','命令'],['ModuleNotFoundError','组件'],['permission denied','权限']
+ ];
+ for(const [msg,topic] of samples){
+  const [,title,text,action,target]=GG.matchProblem(msg);
+  assert(title.includes(topic)&&text&&action,msg);
+  assert(target==='discover'||GG.course.some(l=>l.id===target));
+ }
+ assert.equal(GG.matchProblem('xxxxyyyy'),null);
 });
 test('use the declared package manager and only existing npm scripts',()=>{
  const docs={'package.json':JSON.stringify({scripts:{start:'node server.js'},packageManager:'pnpm@10.1.1'})};

@@ -42,7 +42,8 @@ function uses(d,link){
  ${info.quote?`<blockquote><small>项目原文</small>${h(info.quote)}</blockquote>`:''}
  <div class="use-link">${evidence}</div>`);
 }
-function overview(d,root,{openLink:link}){
+function overview(d,root,ui){
+ const {openLink:link}=ui;
  const doc=link(source(d,d.readme),'作者的项目说明');
  const similar={
   'vue':'想用 Vue 写网页，最快的方法是去官方互动教程改一个按钮。下载这个仓库得到的是 Vue 自身的源码。',
@@ -57,14 +58,16 @@ function overview(d,root,{openLink:link}){
  };
  const lead=(d.insight.curated&&!d.known?'日常使用优先看上面的「试一次」。想读代码或搭建开发环境，再看下面的仓库文件。':similar[d.kind])||'先找演示、文档或现成的安装包。想在自己的电脑上试跑，再看下方的运行步骤。';
  const related=`<div class="line flex-wrap">${d.known?link(d.known.guide,d.known.guideText):doc}${link(d.homepage+'/releases','查看发布版本')}</div>`;
- const summary=panel('这个项目怎么用？',`<div class="prose"><p>${h(lead)}</p>${d.description&&d.description!==d.summary&&!d.insight.quote?`<blockquote><small>作者的介绍</small>${h(d.description)}</blockquote>`:''}${related}</div>`);
+ const trial=GG.firstUse(d.insight,ui);
+ const summary=panel('这个项目怎么用？',trial?trial+'<div class="use-link">'+link(d.insight.url,d.insight.cta)+'</div>':`<div class="prose"><p>${h(lead)}</p>${d.description&&d.description!==d.summary&&!d.insight.quote?`<blockquote><small>作者的介绍</small>${h(d.description)}</blockquote>`:''}${related}</div>`);
  const readFirst=d.sections?.length?panel('在说明书里找答案',
    '<p class="muted">打开 '+link(source(d,d.readme),'项目说明书')+'，用 Ctrl + F 或 ⌘ + F 搜索右侧的小标题。</p><div class="stack-list">'+d.sections.map(([purpose,label])=>`<div><span>${h(purpose)}</span><b>${h(label)}</b></div>`).join('')+'</div>'):'';
  const start=panel('从这些文件看起',d.paths.length?listFiles(d,d.paths.slice(0,7)):`<p class="muted">暂时没有识别到典型入口。请回到 ${doc} 查找使用方式。</p>`);
  const shortcuts=panel('接下来做什么？',`<div class="shortcuts">
    ${[['stack','stack','看懂技术栈','每种技术分别负责什么'],['start','terminal','动手运行与部署','跟着步骤操作，核对结果'],['path','route','开始学习','根据仓库文件做一次练习']].map(([tab,ic,name,info])=>`<a href="#${h(root)}/${tab}">${icon(ic)}<span>${name}<small>${info}</small></span>${icon('go',17)}</a>`).join('')}
  </div>`);
- return `<div class="report-grid"><div>${uses(d,link)}${summary}${readFirst}${start}</div><aside>${shortcuts}
+ const usesPanel=uses(d,link);
+ return `<div class="report-grid"><div>${trial?summary+usesPanel:usesPanel+summary}${readFirst}${start}</div><aside>${shortcuts}
  ${panel('第一次用 GitHub？',`<p class="muted">先了解 ${term('README')}、${term('Clone')} 和 ${term('Releases')}。</p><a href="#learn" class="text-link end">进入入门课程 ${icon('arrow',17)}</a>`)}</aside></div>`;
 }
 function technologies(d,root,{openLink:link}){

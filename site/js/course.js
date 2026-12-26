@@ -6,7 +6,7 @@ function lesson(id,title,minutes,goal,terms,render){
   course.push({id,title,minutes,goal,terms,render});
 }
 lesson('link','看懂仓库首页，复制项目链接',3,
- '拿 LocalSend 练习。你会找到它能做什么、谁在维护，以及去哪里下载。无需注册。',['GitHub','Repository','README'],({link})=>({
+ '很多人把自己做的工具放在 GitHub 上。存放项目文件的地方叫仓库。拿传照片的 LocalSend 试试，先认两个按钮。',['GitHub','Repository','README'],({link})=>({
  steps:[
   ['先认出项目的名字',
    'GitHub 是大家存放项目、记录修改和讨论问题的网站。一个项目的文件和记录通常放在一个「仓库」里。打开公开仓库，看到满屏英文文件名很正常。',
@@ -140,18 +140,19 @@ lesson('clone','下载源码和接收更新',5,
  help:['目录已存在，或提示 not a git repository？','前者先查看已有文件夹，别删除它。后者请确认已进入用 Git 克隆的目录。ZIP 不带版本记录。如果更新提示本地改动或分支分歧，先备份，停下核对。']
 }));
 
-lesson('run','让第一个网页在本机跑起来',8,
- '自己写一行网页，先双击预览，再试本地服务。只用自己新建的空文件夹。',['Localhost','Port','Terminal'],({code,platform,ui,link,terminal})=>{
+lesson('run','做一个能保存的网页',8,
+ '在手机或电脑上改两行字，选个颜色，就能带走自己的网页。下面还有从零写一遍的电脑教程。',['Localhost','Port','Terminal'],({code,platform,ui,link,terminal})=>{
  const py=platform==='win'?'py':'python3';
  return {
  steps:[
   ['准备一个练习文件夹',
+   '如果已经保存了上面的网页，把它放进一个新的空文件夹，直接跳到第 3 步。自己从头写可以按下面的做法试一遍。',
    '在电脑上新建空文件夹 <b>my-page</b>。Windows 用记事本，Mac 用文本编辑并选择「格式 → 制作纯文本」，Linux 用纯文本编辑器。也可以使用已有的代码编辑器。'],
   ['复制一行网页，保存为 index.html',
    code('<!doctype html><html lang="zh-CN"><meta charset="utf-8"><title>我的网页</title><h1>你好，GitHub！</h1></html>'),
    '保存到 my-page。Windows 在另存为窗口把文件类型设成「所有文件」，编码选 UTF-8。显示文件扩展名，确认结尾是 .html，不能多出 .txt。'],
   ['双击预览，改一个字试试',
-   '用浏览器打开 index.html。看到大字「你好，GitHub！」后，回到编辑器把 GitHub 改成「世界」，保存，再刷新浏览器。这一步成功就已经做出了网页。'],
+   '用浏览器打开 index.html。自己写的例子应显示「你好，GitHub！」，上方保存的版本会显示你填写的标题。回到编辑器，修改 <b>&lt;h1&gt;</b> 与 <b>&lt;/h1&gt;</b> 之间的文字，保存，再刷新浏览器。'],
   ['进阶练习 · 用本机网址访问',
    ui.osSelect+'<p>先进入 my-page 文件夹。确认里面只有刚才的网页。</p>'+terminal,
    code(py+' --version'),'看到 Python 3 的版本号后再继续。没有安装可从 '+link('https://www.python.org/downloads/','Python 官方网站')+' 获取，或者直接使用上一步的双击预览。',code(py+' -m http.server 8000 --bind 127.0.0.1'),
@@ -163,7 +164,7 @@ lesson('run','让第一个网页在本机跑起来',8,
 });
 
 lesson('issue','读懂报错，找到解决方法',5,
- '从一条常见错误里提取关键词，先找已有解答，再写一份别人能复现的问题说明。',['Issue','Port','Dependency'],({code})=>({
+ '把提示里的几个词填在下方，先看能自己检查什么。仍然没解决，再学怎样向作者提问。',['Issue','Port','Dependency'],({code})=>({
  steps:[
   ['先记下在哪一步出错',
    '记下版本、设备和最后一个成功步骤。看报错末尾，找带有 Error 或 failed 的一两行。比如 <b>Address already in use</b> 或 <b>EADDRINUSE</b> 指向端口被占用。'],
@@ -232,7 +233,7 @@ lesson('pages','发布第一个可以分享的网页',8,
    '这个练习只有一个静态网页。已有自动化工作流的网站，请保留原有发布方式。'],
   ['确认别人也能访问',
    '等 Actions 里的 Pages 部署完成，回 Settings → Pages 点 Visit site。复制那里显示的完整 HTTPS 地址。个人项目通常形如 <b>https://用户名.github.io/my-first-page/</b>。',
-   '在未登录的浏览器或另一台设备打开网址，看到你写的「你好，世界！」再分享。以后编辑并提交 index.html，等下一次部署完成再刷新。']
+   '在未登录的浏览器或另一台设备打开网址，看到你写的标题再分享。以后编辑并提交 index.html，等下一次部署完成再刷新。']
  ],
  done:'我能用另一台设备打开发布网址，并分清网页链接、仓库链接和本地地址。',
  help:['打开后是 404 或只有说明文字？','先等部署变绿。确认访问地址包含仓库名，文件是 index.html，大小写正确，且位于所选分支和目录下。没有 Pages 选项时查仓库权限、组织规则与账号套餐。']
