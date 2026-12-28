@@ -45,6 +45,10 @@ jobs:
           else
             python3 -B tools/daily.py
           fi
+      - name: 按星期轮换更新搜索主题
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: python3 -B tools/search_index.py
       - name: 校验日期、目录、解析和失败回退
         id: check
         run: |
@@ -57,7 +61,7 @@ jobs:
           echo "course_sha=$(sha256sum .pages/learn.html | cut -d ' ' -f 1)" >> "$GITHUB_OUTPUT"
       - name: 保留验证通过的日报和历史记录
         run: |
-          git add -- site/js/daily.js
+          git add -- site/js/daily.js site/js/search-index.js
           if ! git diff --cached --quiet; then
             git config user.name 'github-actions[bot]'
             git config user.email '41898282+github-actions[bot]@users.noreply.github.com'

@@ -1,6 +1,7 @@
 const {test}=require('node:test');
 const assert=require('node:assert/strict');
 global.window=global;
+require('../site/js/search-index.js');
 for (const src of ['icons','snapshots','analyze','catalog','evidence','pixels','shelf','insights','finder','first-use','course','workshop','practice','lessons','starters','tutorial']) require('../site/js/'+src+'.js');
 const {parseRepo,analyze,instructions}=GG;
 test('the downloadable page is self-contained with escaped text on every palette',()=>{
@@ -24,6 +25,48 @@ test('a natural request ranks its tool ahead of incidental mentions, even after 
  assert.equal(GG.findProjects(GG.shelf,'在线使用').length,7);
  assert.equal(GG.findProjects(GG.shelf,'我只想下载软件').length,11);
  assert.deepEqual(GG.findProjects(GG.shelf,'xxxxyyyyzzzz'),[]);
+});
+test('topic searches offer distinct choices beyond the first guide without a GitHub request',()=>{
+ const shelf=GG.shelf;
+ const ids=new Set(shelf.map(r=>r.repo.toLowerCase()));
+ const all=[...shelf,...[...GG.directory.values()].filter(r=>!ids.has(r.repo.toLowerCase()))];
+ for(const [q,term,first] of [
+  ['我想把手机里的照片传到电脑上','topic:file-transfer','LocalSend'],
+  ['免费录屏','topic:screen-recorder','OBS Studio'],
+  ['我想剪视频','topic:video-editor','Kdenlive'],
+  ['把视频里的声音转成字幕','whisper subtitle','Whisper']
+ ]){
+   assert.equal(GG.searchPlan(q).term,term);
+   const hits=GG.findProjects(all,q);
+   assert.equal(hits[0]?.name,first,q);
+   assert.ok(hits.filter(x=>!x.curated).length>=3,q);
+   assert.equal(new Set(hits.map(x=>x.repo.toLowerCase())).size,hits.length);
+   assert.ok(hits.some(x=>x.matches?.has(term)),term);
+ }
+});
+test('Chinese wording, direction, exact project name, private input and topic precision',()=>{
+ for(const [q,term] of [
+   ['手机照片导入电脑','topic:file-transfer'],['想把手机拍的视频剪成短片','topic:video-editor'],
+   ['提取图片上的字','topic:ocr'],['去除照片的背景','topic:background-removal'],
+   ['图片转PDF','topic:image-to-pdf'],['ＰＤＦ 转图片','topic:pdf-to-image'],
+   ['能不能把文本变成语音','topic:text-to-speech'],['我想学 Python','topic:learn-python'],
+   ['我想学 JavaScript','javascript tutorial'],['我想翻译视频字幕','subtitle translation'],
+   ['安卓手机录屏','android screen recorder'],['iPhone 上录屏','ios screen recorder'],
+   ['有没有免费开源的气象雷达软件','气象雷达'],['Spaced Project','Spaced Project']
+ ])assert.equal(GG.searchPlan(q).term,term,q);
+ assert.equal(GG.searchPlan('contact@example.org 录屏').term,'topic:screen-recorder');
+ assert.equal(GG.topicLink('contact@example.org 录屏'),'#search/screen-recorder');
+ assert.equal(GG.topicExample('screen-recorder'),'免费录屏');
+ assert.equal(GG.topicLink('contact@example.org'),'');
+ assert.equal(GG.topicExample('private-value'),undefined);
+ assert.equal(GG.searchPlan('contact@example.org').canSend,false);
+ assert.equal(GG.searchPlan('密码=我不想提供给别人').canSend,false);
+ assert.equal(GG.searchPlan('词'.repeat(151)).canSend,false);
+ const one={repo:'example/Screen-Recorder',name:'Screen-Recorder',topics:['screen-recorder'],description:'Screen recording for Windows'};
+ const two={...one,repo:'another/recorder',name:'recorder',description:'Screen recording on Linux'};
+ assert.equal(GG.findProjects([two,one],'用 Windows 录屏')[0],one);
+ assert.equal(GG.findProjects([...GG.shelf,one],'screen-recorder')[0],one);
+ assert.equal(GG.findProjects([{repo:'mock/remote',description:'Remote desktop management',topics:['file-transfer']}],'手机传照片').length,0);
 });
 test('all featured notes and their reports have the same three-step tutorial',()=>{
  const ui={h:GG.html,read:()=>({})};

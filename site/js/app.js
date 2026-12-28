@@ -207,10 +207,11 @@ function route(){
     if(!['learn','words'].includes(page)){location.replace('index.html'+location.hash);return}
   }
   if(!['demo','snapshot','repo'].includes(page))state.fromNote=null;
-  if(['','discover','daily','saved','note','saved-note'].includes(page)){
+  if(['','discover','daily','saved','note','saved-note','search'].includes(page)){
     const mine=page.startsWith('saved');
     setNav(mine?'saved':'discover');
-    discovery.show(mine,page.endsWith('note')&&id&&rest?id+'/'+rest:null,page==='daily'?(id||'latest'):null);
+    discovery.show(mine,page.endsWith('note')&&id&&rest?id+'/'+rest:null,page==='daily'?(id||'latest'):null,
+      page==='search'?GG.topicExample(id):null);
     return;
   }
   discovery?.leave();
@@ -257,6 +258,14 @@ async function copyLesson(button){
   popup('复制本课链接','<p>长按或选中下面的网址，选择「复制」。</p><input class="share-url" aria-label="本课链接" readonly value="'+h(url.href)+'">');
   $('.share-url').select();
 }
+async function copyTopic(button){
+  const hash=GG.topicLink(button.dataset.example);
+  if(!hash)return;
+  const url=new URL('./'+hash,location.href).href;
+  if(await clipboard(url)){note('已复制主题链接，不含你的输入');return}
+  popup('分享这个主题','<p>长按或选中下面的网址，只分享公开主题。</p><input class="share-url" aria-label="主题链接" readonly value="'+h(url)+'">');
+  $('.share-url').select();
+}
 async function copyText(button){
   const ok=await clipboard(button.closest('.cmd').querySelector('code').textContent);
   if(ok){button.innerHTML=icon('check',17);setTimeout(()=>button.innerHTML=icon('copy',17),1800);note('已复制到剪贴板')}
@@ -267,10 +276,16 @@ document.addEventListener('click',e=>{
  if(a&&dialog.open&&a.hash)dialog.close();
  const el=e.target.closest('[data-action]');if(!el)return;
  switch(el.dataset.action){
+  case 'share-topic':copyTopic(el);break;
   case 'theme':{const t=document.documentElement.dataset.theme==='dark'?'light':'dark';write('theme',t);setTheme(t);break}
   case 'batch':state.batch=1-state.batch;$('.cards').innerHTML=cards();break;
   case 'help':help();break;
-  case 'privacy':popup('关于解析',`<div class="prose"><p>浏览器只向 GitHub 请求公开仓库的基本信息、默认分支目录、语言统计和选定的说明与配置文件，不运行仓库代码。无需授权或粘贴密钥。</p><p>精选笔记、每日热榜和每日上新随网站一起加载，可以离线阅读。每日热榜按 GitHub 公开项目累计星数排名，排除分叉和已归档项目。「每日上新」按北京时间编排，自动筛选近期创建或活跃的公开项目。页面标注收录日期，使用前请核对来源。粘贴仓库链接或点「读取最新数据」会联网查询，有快照的项目读不到目录时会回到快照。点「GitHub 新星」会读取近期新建的仓库，点「去 GitHub 搜索」会把搜索词发送到 GitHub。项目链接解析、技术识别和用途推测按规则生成。作者的最新 README 和许可证是使用项目的依据。</p><p>爱心收藏、主题、学习进度和最近解析记录只保存在当前浏览器。收藏不会改变 GitHub 的 Star。公开仓库接口可能会限流，此时会尝试读取 GitHub 的公开原始文件。</p></div>`);break;
+  case 'privacy':popup('搜索和解析怎样工作？',`<div class="prose">
+    <p>普通搜索在当前浏览器里完成。精选笔记、每日热榜、最近的上新和 GitHub 主题索引随网站一起加载。索引分批更新，项目笔记里有采集日期。</p>
+    <p>点「联网搜更多」或「去 GitHub 搜索」，才会把页面显示的关键词交给 GitHub。常见中文需求会转成对应主题，其他输入可能使用你的原词。请勿输入隐私信息和密钥。分享主题链接只包含预设主题。</p>
+    <p>粘贴仓库链接、点「联网解析」或「读取最新数据」会查询公开仓库信息、默认分支目录、语言统计和部分说明与配置文件。点「GitHub 新星」会读取近期新建的仓库。匿名接口可能限流，已收录的快照仍可查看。</p>
+    <p>热榜按累计星数排名。搜索结果可能包含开发组件。用途和设备提示参考项目简介与标签，安装条件、价格和许可请核对作者说明。网站不会执行仓库代码。</p>
+    <p>收藏、学习进度、主题和最近解析记录只保存在当前浏览器，收藏不会改变 GitHub 的 Star。</p></div>`);break;
   case 'go-learn':navigate('learn');break;
   case 'fill':dialog.close();$('#repo').removeAttribute('aria-invalid');$('#repo').value='https://github.com/vuejs/core';$('#feedback').textContent='';$('#repo').focus();break;
   case 'close':dialog.close();break;

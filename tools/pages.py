@@ -7,7 +7,7 @@ import re
 from daily import JS,ROOT,OUTPUT,CHINA,load_js,normalize_feed,valid,chart_valid
 
 SITE=JS.parent
-DATA={'js/catalog.js','js/snapshots.js','js/evidence.js','js/daily.js'}
+DATA={'js/catalog.js','js/snapshots.js','js/evidence.js','js/daily.js','js/search-index.js'}
 SCRIPT=r'<script src="(js/[a-z-]+\.js)" defer></script>'
 ASSET=r'assets/[a-z0-9-]+\.(?:svg|png)'
 COURSE_SCRIPTS=('js/icons.js','js/analyze.js','js/course.js','js/workshop.js','js/practice.js','js/lessons.js','js/app.js')

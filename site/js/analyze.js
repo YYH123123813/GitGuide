@@ -395,10 +395,13 @@ function analyze(data){
     title:insight.name||known?.title||data.repo.split('/')[1],homepage:'https://github.com/'+data.repo};
 }
 // Queries stay local until someone explicitly chooses GitHub search or the online shelf.
+const searchCache=new Map();
 async function searchGitHub(query,page,signal){
   const since=new Date(Date.now()-90*86400000).toISOString().slice(0,10);
   const phrase=query||('created:>='+since+' stars:>=50');
   const params=new URLSearchParams({q:phrase+' archived:false fork:false is:public',sort:'stars',order:'desc',page,per_page:18});
+  const key=params.toString(),cached=searchCache.get(key);
+  if(cached?.until>Date.now())return cached.result;
   const raw=await readURL('https://api.github.com/search/repositories?'+params,signal,1200000,14000);
   const data=JSON.parse(raw);
   if(!Array.isArray(data.items))throw Error('GitHub 暂时没有返回结果。');
@@ -406,11 +409,18 @@ async function searchGitHub(query,page,signal){
   for(const record of data.items){
     let repo;
     try{repo=parseRepo(record.full_name)}catch{continue}
-    if(record.archived||record.private||record.fork)continue;
-    items.push({repo,stars:record.stargazers_count,language:record.language,
-      description:String(record.description||'').slice(0,420),topics:record.topics||[],asof:new Date().toISOString().slice(0,10)});
+    if(record.archived||record.private||record.fork||record.disabled||record.visibility&&record.visibility!=='public')continue;
+    items.push({repo,stars:record.stargazers_count,language:String(record.language||'').slice(0,40),
+      description:String(record.description||'').slice(0,420),topics:Array.isArray(record.topics)?record.topics.filter(t=>typeof t==='string').slice(0,20):[],
+      asof:new Date(Date.now()+8*3600000).toISOString().slice(0,10)});
   }
-  return {items,more:page*18<Math.min(data.total_count,1000)&&data.items.length>0};
+  const total=Number.isSafeInteger(data.total_count)?data.total_count:items.length;
+  const result={items,total,incomplete:!!data.incomplete_results,more:page*18<Math.min(total,1000)&&data.items.length>0};
+  if(!signal.aborted&&!result.incomplete){
+    if(searchCache.size>=16)searchCache.delete(searchCache.keys().next().value);
+    searchCache.set(key,{until:Date.now()+300000,result});
+  }
+  return result;
 }
 window.GG={examples,example,parseRepo,pastedRepo,html,getRepo,analyze,explanations,searchGitHub};
 })();

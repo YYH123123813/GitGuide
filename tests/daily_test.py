@@ -10,6 +10,7 @@ sys.path.insert(0,str(Path(__file__).resolve().parents[1]/'tools'))
 import daily
 import pages
 import build
+import search_index
 
 NOW=datetime(2026,12,28,7,17,tzinfo=daily.CHINA)
 TODAY=NOW.date().isoformat()
@@ -57,6 +58,8 @@ class DailyTests(unittest.TestCase):
         course=public['learn.html'].decode()
         self.assertIn('data-course-entry',course)
         self.assertNotIn('daily.js',course)
+        self.assertNotIn('search-index.js',course)
+        self.assertRegex(public['index.html'].decode(),r'js/search-index\.js\?v=[a-f0-9]{12}')
         for name in pages.COURSE_SCRIPTS:
             self.assertIn(name+'?v=',course)
         self.assertTrue(all(name in ('style.css','index.html','learn.html','edition.json') or name.startswith(('assets/','js/'))
@@ -64,6 +67,38 @@ class DailyTests(unittest.TestCase):
         self.assertEqual(json.loads(public['edition.json'])['date'],daily.load_js(daily.OUTPUT)['issues'][0]['date'])
         source['js/daily.js']=b'window.dailyFeed={description:"assets/fake.png"};'
         self.assertIn('assets/fake.png',build.portable(source))
+
+    def test_search_index_matches_public_query_list_and_stays_small(self):
+        index=daily.load_js(search_index.OUTPUT)
+        self.assertEqual(set(index),set(search_index.terms()))
+        self.assertNotIn('<',search_index.OUTPUT.read_text())
+        for group in index.values():
+            rows=group['items']
+            self.assertTrue(3<=len(rows)<=search_index.LIMIT)
+            self.assertEqual(len(rows),len(set(r['repo'].lower() for r in rows)))
+            self.assertTrue(all(daily.NAME.fullmatch(r['repo']) and r['description'] and r['stars']>=10 for r in rows))
+            self.assertTrue(all(a['stars']>=b['stars'] for a,b in zip(rows,rows[1:])))
+            self.assertEqual(datetime.fromisoformat(group['asof']).date().isoformat(),group['asof'])
+
+    def test_search_rotates_and_preserves_previous_topics_on_failure(self):
+        keys=['topic:r'+str(i) for i in range(14)]
+        prior={q:dict(asof='2026-12-27',items=[dict(repo='demo/old')]) for q in keys}
+        records=[metadata('demo/r'+str(i)) for i in range(4)]
+        class Search:
+            requests=0
+        api=Search()
+        with patch.object(search_index,'search',side_effect=[daily.UpdateError('incomplete'),records]) as lookup:
+            current=search_index.refresh(api,prior,keys,TODAY,delay=0)
+            self.assertEqual(lookup.call_count,2)
+        self.assertEqual(current[keys[0]],prior[keys[0]])
+        self.assertEqual(current[keys[7]]['asof'],TODAY)
+        with patch.object(search_index,'search',return_value=[]) as lookup:
+            self.assertEqual(search_index.refresh(api,current,keys,TODAY,delay=0),current)
+            self.assertEqual(lookup.call_count,1)
+        rejected=[metadata('demo/bad',**attrs) for attrs in
+            ({'private':True},{'archived':True},{'disabled':True},{'fork':True},{'license':None},
+             {'description':'cracked free download'},{'description':'no longer maintained'})]
+        self.assertEqual(len(search_index.select(records+rejected+[metadata('Demo/R0')])),4)
 
     def test_selection(self):
         self.assertTrue(daily.allowed(metadata(),TODAY,set()))

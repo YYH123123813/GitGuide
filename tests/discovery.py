@@ -10,7 +10,7 @@ with sync_playwright() as pw:
     for source in (root/'GitGuide.html',root/'site'/'index.html'):
         page=browser.new_page(viewport={'width':1366,'height':820},has_touch=True)
         page.set_default_timeout(3200)
-        errors=[];requests=[]
+        errors=[];requests=[];terms=[];pending=[]
         page.on('pageerror',lambda e:errors.append(str(e)))
         page.on('console',lambda m:errors.append(m.text[:170]) if m.type=='error' and 'Failed to load resource' not in m.text else None)
         def route(r):
@@ -21,6 +21,27 @@ with sync_playwright() as pw:
                 return r.fulfill(status=status,headers=headers,content_type='application/json',body=json.dumps(data))
             if url.path=='/search/repositories':
                 q=parse_qs(url.query)
+                term=q['q'][0]
+                terms.append(term)
+                if term.startswith('topic:file-transfer '):
+                    result=[dict(full_name=name,language='Go',stargazers_count=66,
+                        description='Send files to Android <img src=x onerror=alert(1)>',topics=['file-transfer'])
+                        for name in ('LocalSend/LocalSend','demo/MobileSend','DEMO/mobilesend','demo/archive','demo/private','demo/fork')]
+                    result[-3]['archived']=True
+                    result[-2]['private']=True
+                    result[-1]['fork']=True
+                    return respond(dict(total_count=6,items=result))
+                if term.startswith('topic:video-editor '):
+                    return respond({},429)
+                if term.startswith('topic:screen-recorder '):
+                    pending.append(r)
+                    return
+                if term.startswith('whisper subtitle '):
+                    if q['page']==['1']:
+                        return respond(dict(total_count=19,items=[dict(full_name='openai/whisper')]*18))
+                    return respond(dict(total_count=19,items=[dict(full_name='demo/SubWriter')],incomplete_results=True))
+                if term.startswith('nomatches '):
+                    return respond(dict(total_count=0,items=[]))
                 if q['q'][0].startswith('blocked'):return respond({},403)
                 start=18*(int(q['page'][0])-1)
                 return respond({'total_count':36,'items':[{'full_name':'demo/reader-'+str(i),'language':'Python','stargazers_count':1200+i,'description':'Speech recognition <img src=x onerror=alert(1)>','topics':['speech-recognition']} for i in range(start,start+18)]})
@@ -154,6 +175,59 @@ with sync_playwright() as pw:
         expect(l('.tile')).to_contain_text('录音')
         click('[data-tab=discover]')
         wait('.explore-banner:not(.mine) #query')
+        search('contact@example.org')
+        expect(l('[data-feed=web]')).to_have_count(0)
+        search('我想把手机里的照片传到电脑上 contact@example.org')
+        expect(l('.search-summary code')).to_have_text('topic:file-transfer')
+        expect(l('.comparison').first).to_be_visible()
+        assert not terms
+        click('.query-info [data-feed=web]')
+        expect(l('.query-info')).to_contain_text('联网新增 1 个')
+        assert terms==['topic:file-transfer archived:false fork:false is:public'],terms
+        expect(l('.tile-id b').first).to_have_text('LocalSend')
+        expect(l('.tile-id b').nth(1)).to_have_text('MobileSend')
+        assert not l('.comparison img').count()
+        click('[data-story="demo/MobileSend"]')
+        expect(l('#reader [data-deep]')).to_have_text('联网解析')
+        click('#reader [data-save]')
+        close()
+        click('.query-info [data-feed=local]')
+        expect(l('[data-story="demo/MobileSend"]')).to_have_count(0)
+        click('.query-info [data-feed=web]')
+        expect(l('.query-info')).to_contain_text('联网新增 1 个')
+        assert len(terms)==1
+        click('.library')
+        wait('.mine')
+        search('手机传文件')
+        expect(l('[data-story="demo/MobileSend"]')).to_be_visible()
+        expect(l('[data-feed=web]')).to_have_count(0)
+        assert len(terms)==1
+        click('[data-tab=discover]')
+        wait('.explore-banner:not(.mine) #query')
+        search('我想剪视频')
+        click('.query-info [data-feed=web]')
+        expect(l('.search-status')).to_contain_text('限制')
+        expect(l('.search-status a')).to_have_attribute('href',re.compile(r'^https://github\.com/search\?q=topic%3Avideo-editor'))
+        expect(l('.tile-id b').first).to_have_text('Kdenlive')
+        click('.query-info [data-feed=local]')
+        expect(l('#query')).to_have_value('我想剪视频')
+        search('免费录屏')
+        click('.query-info [data-feed=web]')
+        expect(l('.query-info')).to_contain_text('正在查')
+        search('把视频里的声音转成字幕')
+        assert len(pending)==1
+        pending.pop().fulfill(status=200,content_type='application/json',headers={'access-control-allow-origin':'*'},
+                              body=json.dumps({'total_count':1,'items':[{'full_name':'demo/outdated'}]}))
+        click('.query-info [data-feed=web]')
+        expect(l('.query-info')).to_contain_text('部分结果')
+        expect(l('.tile-id b').first).to_have_text('Whisper')
+        expect(l('.tile-id b').nth(1)).to_have_text('SubWriter')
+        expect(l('[data-story="demo/outdated"]')).to_have_count(0)
+        assert len(terms)==5
+        search('nomatches')
+        expect(l('.empty')).to_contain_text('还没查 GitHub')
+        click('.query-info [data-feed=web]')
+        expect(l('.search-status')).to_contain_text('GitHub 暂未返回')
         search('blocked')
         click('[data-feed=web]')
         wait('.feed-end [role=alert]')

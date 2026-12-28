@@ -415,13 +415,18 @@ def save(data,path):
     if 'top' in data and not chart_valid(data['top']):
         raise UpdateError('incomplete or unsorted star ranking')
     data=normalize_feed(data)
+    write_data(data,path,'dailyFeed',4700000)
+
+
+def write_data(data,path,variable,limit):
+    """Escape untrusted strings before embedding, and replace the prior file atomically."""
     text=json.dumps(data,ensure_ascii=False,separators=(',',':'),allow_nan=False)
     text=text.replace('<','\\u003c').replace('>','\\u003e').replace('\u2028','\\u2028').replace('\u2029','\\u2029')
-    if len(text.encode('utf-8'))>4700000:
-        raise UpdateError('edition exceeds size limit')
+    if len(text.encode('utf-8'))>limit:
+        raise UpdateError('data exceeds size limit')
     with tempfile.NamedTemporaryFile('w',encoding='utf-8',dir=path.parent,delete=False) as handle:
         tmp=Path(handle.name)
-        handle.write('window.dailyFeed='+text+';\n')
+        handle.write('window.'+variable+'='+text+';\n')
     try:
         if load_js(tmp)!=data:
             raise UpdateError('round-trip validation failed')
