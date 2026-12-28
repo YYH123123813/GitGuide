@@ -129,7 +129,7 @@ const purpose={
  'topic:file-transfer':/send files|share files|file (?:sharing|transfer)|transfer files|文件传输|手机电脑|快传|互传|phone link|文件分享/i,
  'topic:screen-recorder':/screen ?record|record (?:any |your |the )?(?:area|screen)|capture screen|screencast|录屏|录制屏幕|屏幕录制/i,
  'topic:video-editor':/video (?:editor|edit|cutt|trimm)|edit vide|video\/audio edit|剪辑|视频编辑器|capcut alternative/i,
- 'whisper subtitle':/(?:音频|视频).{0,8}(?:转|生成)字幕|字幕生成|generat.{0,24}subtitle|subtitle (?:generat|using whisper)|transcrib.{0,22}subtitle|生成字幕文件/i,
+ 'whisper subtitle':/(?:音频|视频).{0,8}(?:转|生成)字幕|字幕生成|generat.{0,24}(?:subtitle|transcript)|subtitle (?:generat|using whisper)|transcrib.{0,22}subtitle|生成字幕文件/i,
  'topic:expense-tracker':/expense tracker|personal finance|记账|收支/i,
  'topic:ocr':/ocr (?:software|app)|离线ocr|文字识别|图片取字/i,
  'topic:background-removal':/remove.{0,25}background|background remov|去除背景|抠图/i
@@ -138,6 +138,14 @@ const purpose={
 // These do not create search hits. A repository still needs matching metadata.
 const highlights={
  'ganeshrvel/openmtp':'用 Mac 读取安卓手机里的文件，适合用数据线传照片。',
+ 'spieglt/flyingcarpet':'用 Wi-Fi 直接在手机和电脑之间传文件，支持安卓和 iPhone。',
+ 'neighbor-z/swiftmtp':'用 Mac 浏览和传输安卓设备里的文件。',
+ 'capsoftware/cap':'录制屏幕并分享演示视频，适合给别人讲解操作步骤。',
+ 'mg-chao/snow-shot':'在 Windows 或 Mac 上录屏、滚动截图和标注。',
+ 'kartiklabhshetwar/better-shot':'在 Mac 上截图、录屏，再编辑录好的视频。',
+ 'x007xyz/flycut':'在网页里剪视频，操作界面参考了剪映。',
+ 'wassgha/rescript':'在浏览器里对照转写的文字，剪辑对应的音频和视频。',
+ 'mayeaux/generate-subtitles':'通过图形界面，用 Whisper 给音频和视频生成文字稿和字幕。',
  'shrimqy/sefirah':'连接安卓手机和 Windows 电脑，还能同步剪贴板。',
  'shrimqy/sefirah-android':'Sefirah 的安卓端，配合电脑端在设备间传文件。',
  'tonyantony300/dashbeam':'在附近设备间或跨网络分享文件，支持断点续传。',
@@ -200,11 +208,12 @@ function plan(query){
    // A mapped search only uses a fixed term. Guard against accidentally forwarding secrets in free text.
    canSend:term.length<=150&&!/(?:https?:\/\/|@|[?&](?:token|key)=|(?:github_pat_|gh[pousr]_|sk-)[a-z\d_-]{10,}|[a-z\d_-]{42,}|(?:密码|密钥|token|password|secret)\s*[=:：])/i.test(term)};
 }
-function find(items,query){
+function find(items,query,{fromGitHub=false}={}){
  if(!query)return items;
  const q=compact(query);
  if(!q)return [];
  const {topic,target,core,devices,language}=plan(query);
+ if(fromGitHub&&!topic)return items;
  const online=/^(?:我想|有没有|找)?(?:免安装|不用安装|无需安装|在线使用|打开即用|网页直接用|在线)(?:的)?(?:工具|软件|项目)?$/.test(q);
  const install=/^(?:我只想|我想|找)?(?:下载软件|有安装包|装好就用|下载应用)$/.test(q);
  const terms=query.trim().split(/\s+/).map(compact).filter(Boolean);
@@ -219,12 +228,16 @@ function find(items,query){
    if(online||install)return item.mode===(online?'打开即用':'装好就用')?100:0;
    const topics=item.topics||[],match=directory.get(item.repo.toLowerCase());
    const src=sources(item);
-   const indexed=topic&&match?.matches.has(topic);
+   const indexed=fromGitHub||topic&&match?.matches.has(topic);
    const description=item.original||item.description||'';
    const primary=purpose[topic]?.test(description)||conversion&&conversion.test(description);
    if(tutorial&&tutorial.test(src+' '+item.repo)&&/\b(?:tutorials?|course|beginner|beginners|exercises?|lessons?)\b|教程|入门|零基础|学习/i.test(src))return indexed?120:96;
    if(topic&&(indexed||topics.includes(tag)||primary||tag.length>3&&compact(description).includes(compact(tag)))){
-     if(topic==='topic:file-transfer'&&!primary&&/remote[- ](?:control|desktop|management)|downloader|file search|monitoring|shell access/i.test(src))return 0;
+     if(topic==='topic:file-transfer'){
+       if(!primary&&/remote[- ](?:control|desktop|management)|downloader|file search|monitoring|shell access/i.test(src))return 0;
+       if(/手机|照片|安卓|iphone|平板/i.test(query)&&/\bps[345]\b|playstation|xbox|game console|游戏主机|software for .{0,24}terminals|between terminals/i.test(src))return 0;
+       if(/无线|不用数据线|不接线|无需数据线/.test(query)&&/\bmtp\b|usb cable|数据线/i.test(src))return 0;
+     }
      if(topic==='whisper subtitle'&&!primary&&(!indexed||/subtitles? (?:renam|edit)|改名|remote control/i.test(src)))return 0;
      const supported=platforms(src);
      const app=/\b(?:desktop app|gui|web ui|webui|in your browser|cross platform|electron)\b|客户端|桌面|网页版|图形界面/i.test(src);
@@ -249,10 +262,10 @@ function find(items,query){
 GG.directory=directory;
 GG.searchPlan=plan;
 GG.searchDetails=details;
-GG.showSearchResult=(row,term)=>{
+GG.showSearchResult=row=>{
  const src=row.repo+' '+sources(row);
  if(/jav\b|adult content|onlyfans|deepfake|face swap|shell access|red team|nsfw|porn|stealer|ransomware|cracked|keygen|phish|刷粉|博彩|色情|破解|脱衣|换脸|代充|免杀|刷星|加群|盗号/i.test(src))return false;
- if(term==='topic:file-transfer'&&!purpose[term].test(row.description)&&/remote (?:control|desktop)|downloader|file search|monitoring/i.test(src))return false;
+ if(/jailbrok|jailbreak|no longer maintained|unmaintained|停止维护/i.test(src))return false;
  return true;
 };
 GG.findProjects=find;

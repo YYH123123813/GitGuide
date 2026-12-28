@@ -67,6 +67,11 @@ test('Chinese wording, direction, exact project name, private input and topic pr
  assert.equal(GG.findProjects([two,one],'用 Windows 录屏')[0],one);
  assert.equal(GG.findProjects([...GG.shelf,one],'screen-recorder')[0],one);
  assert.equal(GG.findProjects([{repo:'mock/remote',description:'Remote desktop management',topics:['file-transfer']}],'手机传照片').length,0);
+ const phone={repo:'example/phone',description:'File transfer between Android and Windows',stars:120};
+ const consoleApp={repo:'example/console',description:'File transfer for a game console',stars:10000};
+ const sdk={repo:'example/sdk',description:'Cross-platform file transfer library',stars:20000};
+ assert.deepEqual(GG.findProjects([sdk,consoleApp,phone],'手机传照片',{fromGitHub:true}),[phone,sdk]);
+ assert.deepEqual(GG.findProjects([sdk,consoleApp,phone],'niche phrase',{fromGitHub:true}),[sdk,consoleApp,phone]);
 });
 test('all featured notes and their reports have the same three-step tutorial',()=>{
  const ui={h:GG.html,read:()=>({})};

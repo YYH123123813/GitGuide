@@ -335,7 +335,7 @@ function createDiscovery(ui){
         if(controller.signal.aborted||view?.online!==online)return;
         for(const raw of result.items){
           const id=key(raw.repo);
-          if(online.seen.has(id)||incoming.has(id)||!GG.showSearchResult(raw,online.term))continue;
+          if(online.seen.has(id)||incoming.has(id)||!GG.showSearchResult(raw))continue;
           incoming.set(id,raw);
         }
         page++;last=result;
@@ -351,8 +351,9 @@ function createDiscovery(ui){
     if(last){
       Object.assign(online,{page,more:last.more,total:last.total,incomplete:online.incomplete||last.incomplete});
     }
-    for(const id of incoming.keys()){online.seen.add(id);online.added.add(id)}
-    const rows=[...incoming.values()].map(getNote);
+    const rows=GG.findProjects([...incoming.values()],view.query,{fromGitHub:true}).map(getNote);
+    for(const id of incoming.keys())online.seen.add(id);
+    for(const row of rows)online.added.add(key(row.repo));
     const promote=first&&view.query&&rows.length&&!reader.open;
     if(promote){
       online.items.splice(online.items[0]?.curated?1:0,0,...rows);

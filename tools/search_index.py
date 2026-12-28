@@ -13,7 +13,7 @@ LIMIT=24
 SKIP=re.compile(r'\bawesome\b|curated (?:list|collection)|list of (?:tools|projects)|'
                 r'jav\b|adult content|onlyfans|deepfake|face[- ]?swap|system.prompts.leaks|gpt4free|'
                 r'red team|shell access|reverse shell|watermark.remov|hiring.without.whiteboard|'
-                r'no longer maintained|unmaintained|deprecated|停止维护|'
+                r'jailbrok|no longer maintained|unmaintained|deprecated|停止维护|'
                 r'去水印|盗版|换脸|木马|外挂|翻墙|偷拍|窃取|'
                 r'资源汇总|资源合集|合集大全|编程作业|毕业设计|课程设计|(?:my |our )?first project',re.I)
 
